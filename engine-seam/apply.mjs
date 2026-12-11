@@ -19,6 +19,7 @@ const viewPath=resolve(engine,'src/core/rendering/view.ts');
 const coreBarrelPath=resolve(engine,'src/core/rendering/index.ts');
 const meshPath=resolve(engine,'src/core/mesh/mesh.ts');
 const primitivePath=resolve(engine,'src/core/mesh/primitives.ts');
+const globalTransformPath=resolve(engine,'src/core/rendering/global-transform.ts');
 const phasesPath=resolve(engine,'src/core/rendering/phases.ts');
 const gpuPath=resolve(engine,'src/engine/runtime/gpu.ts');
 const runtimeBarrelPath=resolve(engine,'src/engine/runtime/index.ts');
@@ -38,6 +39,7 @@ let view=await readFile(viewPath,'utf8');
 let coreBarrel=await readFile(coreBarrelPath,'utf8');
 let mesh=await readFile(meshPath,'utf8');
 let primitives=await readFile(primitivePath,'utf8');
+let globalTransform=await readFile(globalTransformPath,'utf8');
 let phases=await readFile(phasesPath,'utf8');
 let gpu=await readFile(gpuPath,'utf8');
 let runtimeBarrel=await readFile(runtimeBarrelPath,'utf8');
@@ -56,6 +58,8 @@ const phaseSource=await readFile(resolve(project,'engine-seam/engine/phase-geome
 const presentationTicketSource=await readFile(resolve(project,'engine-seam/engine/presentation-ticket.ts'),'utf8');
 const presentationTargetsSource=await readFile(resolve(project,'engine-seam/engine/presentation-targets.ts'),'utf8');
 const pipelineSource=await readFile(resolve(project,'engine-seam/engine/pipeline-source.ts'),'utf8');
+const {transformGlobalTransformHistory}=await import('./global-transform-history.mjs');
+globalTransform=transformGlobalTransformHistory(globalTransform);
 const physicsContactObservationSource=await readFile(resolve(project,'engine-seam/engine/physics-contact-observation.ts'),'utf8');
 const instanceAnchor='export function instanceDataRoot(\n    world: World,\n    root: ReturnType<World["gpu"]["root"]["with"]>,';
 const genericInstance='export function instanceDataRoot<T extends { with(slot: any, value: any): T }>(\n    world: World,\n    root: T,';
@@ -78,7 +82,7 @@ if(pipelines.includes(marker))pipelines=pipelines.slice(0,pipelines.indexOf(mark
 if(forward.includes(marker))forward=forward.slice(0,forward.indexOf(marker));
 if(!pipelines.includes(marker))pipelines+=`
 ${marker}
-const mainGeometryStages = { create: () => new WeakMap<CompiledMaterial, { vertex: object; vertexCode: string; layouts: GPUBindGroupLayout[] }>() };
+const mainGeometryStages = { create: () => new WeakMap<CompiledMaterial, { vertex: object; vertexProgram: { code: string; entry: string; position?: string; entity: boolean; row: boolean; uv: boolean }; layouts: GPUBindGroupLayout[] }>() };
 /** Resolve the exact color vertex variant with the same slot substitutions.
  * Consumers retain the real vertex-stage bindings and shader visibility. */
 export function materialGeometryStage(world: World, compiled: CompiledMaterial) {
@@ -86,7 +90,10 @@ export function materialGeometryStage(world: World, compiled: CompiledMaterial) 
     const cached = stages.get(compiled);
     if (cached) return cached;
     const surface = compiled.owner;
-    const resolved = tgpu.resolveWithContext([compiled.args.vertex], {
+    const factory = (compiled.args.vertex as unknown as Record<PropertyKey, unknown>)[Symbol.for('shallot.material.vertex-pose-program')];
+    if (typeof factory !== 'function') throw new Error('MAIN vertex-pose generator patch is missing');
+    const pose = factory.call(compiled.args.vertex);
+    const resolved = tgpu.resolveWithContext([pose.shader], {
         config: (cfg) => {
             let configured = instanceDataRoot(world, cfg.with(indirectLightSlot, indirectLightSources(world)), surface.layout, surface.instanceData, meshInstanceTable(world));
             for (const [accessor, value] of surface.slots ?? []) configured = configured.with(accessor, value);
@@ -100,7 +107,7 @@ export function materialGeometryStage(world: World, compiled: CompiledMaterial) 
     }
     const stage = {
         vertex: compiled,
-        vertexCode: resolved.code,
+        vertexProgram: Object.freeze({ code: resolved.code, ...pose.manifest }),
         layouts: [engineLayout, shadowLayout, compiled.owner.layout].map((layout) => world.gpu.root.unwrap(layout)),
     };
     stages.set(compiled, stage);
@@ -123,17 +130,20 @@ ${marker}
 export function visitMaterialGeometry(world: World, slot: number, consume: (draw: {
     name: string;
     vertex: object;
-    vertexCode: string;
+    vertexProgram: { code: string; entry: string; position?: string; entity: boolean; row: boolean; uv: boolean };
     layouts: GPUBindGroupLayout[];
     groups: GPUBindGroup[];
     indices: GPUBuffer;
     vertexCapacity: number;
     instanceCapacity?: number;
+    instancePopulation?: { readonly owner: object; readonly capacity: number };
     cullMode: number;
     vertexBase?: number;
     mesh: number;
     indexBase: number;
     sourceGeometry?: { positions: Float32Array; indices: Uint32Array; contactKeys?: Uint32Array; revision: number };
+    /** Producer-certified one-entity owner from the current source workset. */
+    nativeInstanceOwner?: { readonly kind: "entity"; readonly eid: number; readonly sourceGeneration: number; readonly poseRevision: number };
     indirect: GPUBuffer;
     indirectOffset: number;
     bindings: Readonly<Record<string, unknown>>;
@@ -145,6 +155,16 @@ export function visitMaterialGeometry(world: World, slot: number, consume: (draw
         const item = state.frameDraws[i]!;
         const stage = materialGeometryStage(world, item.r.t);
         const args = item.draw.args;
+        const instanceCapacity = producer?.capacity
+            ?? meshInstanceDrawCapacity(world, item.draw);
+        const gpuSource = meshSource?.gpuIndexedSource as { readonly generation: number; readonly poseContent?: { readonly sourceGeneration: number; readonly revision: number } } | undefined;
+        const owners = visibleByMesh.get(item.draw.mesh) ?? [];
+        const nativeInstanceOwner = gpuSource && gpuSource.poseContent && isMeshInstanceDraw(world, item.draw)
+            && instanceCapacity === 1 && owners.length === 1
+            && gpuSource.poseContent.sourceGeneration === gpuSource.generation
+            && Number.isSafeInteger(gpuSource.poseContent.revision)
+            ? { kind: "entity" as const, eid: owners[0]!.eid, sourceGeneration: gpuSource.generation, poseRevision: gpuSource.poseContent.revision }
+            : undefined;
         consume({
             name: item.draw.name,
             ...stage,
@@ -156,12 +176,13 @@ export function visitMaterialGeometry(world: World, slot: number, consume: (draw
             indices: world.gpu.root.unwrap(item.r.index),
             vertexCapacity: world.resource(Meshes).get(item.draw.mesh)!.vertexRange?.count ?? Math.floor(world.gpu.root.unwrap(world.resource(Meshes).get(item.draw.mesh)!.vertices).size / 16),
             cullMode: item.draw.cullMode ?? CullModeCode.Back,
-            instanceCapacity: world.resource(producerTables).draws.get(item.draw.name)?.capacity
-                ?? (isMeshInstanceDraw(world, item.draw) ? Math.max(1, meshInstanceTable(world).count) : undefined),
+            instanceCapacity,
+            ...(producer ? { instancePopulation: { owner: producer, capacity: producer.capacity } } : {}),
             vertexBase: world.resource(Meshes).get(item.draw.mesh)!.vertexRange?.first ?? 0,
             mesh: item.draw.mesh,
             indexBase: world.resource(Meshes).get(item.draw.mesh)!.indexBase,
             sourceGeometry: world.resource(Meshes).get(item.draw.mesh)!.sourceGeometry,
+            nativeInstanceOwner,
             indirect: world.gpu.root.unwrap(args.indirect),
             indirectOffset: (args.offset ?? 0) + slot * (args.viewStride ?? 0),
             bindings: item.r.g.values,
@@ -171,14 +192,13 @@ export function visitMaterialGeometry(world: World, slot: number, consume: (draw
 }
 `;
 }
-// Upgrade an already patched installation as well as a fresh package. This
-// association is owned by the engine's draw registry, not a renderer name rule.
-if(!forward.includes('    instanceCapacity?: number;')){
-  const declaration='    vertexCapacity: number;';
-  const value='            cullMode: item.draw.cullMode ?? CullModeCode.Back,';
-  if(forward.split(declaration).length!==2||forward.split(value).length!==2)throw Error('MAIN instance extent: visitor contract changed');
-  forward=forward.replace(declaration,declaration+'\n    instanceCapacity?: number;');
-  forward=forward.replace(value,value+'\n            instanceCapacity: world.resource(producerTables).draws.get(item.draw.name)?.capacity\n                ?? (isMeshInstanceDraw(world, item.draw) ? Math.max(1, meshInstanceTable(world).count) : undefined),');
+// The transparent phase replays a mesh from its own per-view indirect runs, not from the record above: publish them.
+const transparentMarker='/* TRUEFF_MAIN_TRANSPARENT_RUNS_1201 */';
+if(!forward.includes(transparentMarker)){
+  const type='    indirectOffset: number;\n',value='            indirectOffset: (args.offset ?? 0) + slot * (args.viewStride ?? 0),\n';
+  if(forward.split(type).length!==2||forward.split(value).length!==2)throw Error('MAIN transparent runs patch: material draw record changed');
+  forward=forward.replace(type,type+`    ${transparentMarker}\n    transparent?: { indirect: GPUBuffer; offsets: number[] };\n`)
+    .replace(value,value+'            ...((offsets: number[]) => { for (let r = 0; r < state.transparentRunCount; r++) if (state.transparentRunDraws[r] === item) offsets.push(state.transparentRunOffsets[r]!); const indirect = world.resource(MeshDrawBuffers).transparentArgs; return offsets.length && indirect ? { transparent: { indirect, offsets } } : {}; })([]),\n');
 }
 if(!barrel.includes(marker))barrel+=`\n${marker}\nexport { ResolveDrawsSystem, visitMaterialGeometry } from "./forward";\n`;
 const presentationMarker='/* TRUEFF_MAIN_FINAL_PRESENTATION_0103 */';
@@ -210,7 +230,7 @@ if(!view.includes(presentationTicketMarker)){
   if(view.split(declaration).length!==2)throw Error('MAIN presentation ticket: View declaration changed');
   view=view.replace(declaration,'    /** Engine-owned permission that authorized this frame\'s canvas acquisition. */\n    presentationTicket?: PresentationTicket;\n'+declaration);
   view+=`\n${presentationTicketMarker}\n`;
-}else if(view.includes(ticketImport))view=view.replace(ticketImport,ticketTypeImport);
+}
 if(!substrate.includes(presentationTicketMarker)){
   const importAnchor='import { ClearChangeMarksSystem, invertMat4, unpackColor } from "../../engine";';
   if(substrate.split(importAnchor).length!==2)throw Error('MAIN presentation ticket: substrate imports changed');
@@ -237,10 +257,7 @@ if(!substrate.includes(presentationTicketMarker)){
   if(substrate.split(textureAnchor).length!==2)throw Error('MAIN presentation ticket: target selection changed');
   substrate=substrate.replace(textureAnchor,'            if (!texture) continue;\n            if (view.context && acquiredTexture === texture) view.presentationTicket = acquiredTicket;');
   substrate+=`\n${presentationTicketMarker}\n`;
-}else substrate=substrate.replace(
-  '                // No ticket means no canvas acquisition. Offscreen texture\n                // views remain valid without a ticket; only a canvas context\n                // is gated here.',
-  '                // The ticket helper preserves automatic acquisition for\n                // unmanaged worlds. Only explicitly managed game worlds can\n                // return undefined and suppress this canvas acquisition.',
-);
+}
 if(!frame.includes(presentationTicketMarker)){
   const clear='    view.present = null;';
   if(frame.split(clear).length!==2)throw Error('MAIN presentation ticket: frame target clear changed');
@@ -249,7 +266,7 @@ if(!frame.includes(presentationTicketMarker)){
 }
 const ticketBarrelMarker='/* TRUEFF_MAIN_PRESENTATION_TICKET_EXPORT_0105 */';
 if(!coreBarrel.includes(ticketBarrelMarker))coreBarrel+=`\n${ticketBarrelMarker}\nexport { requestPresentationTicket, takePresentationTicket } from "./presentation-ticket";\nexport type { PresentationTicket } from "./presentation-ticket";\n`;
-
+// perf-impl-120 (examples managed presentation): PER-CANVAS tickets for a
 // world that asks for them (engine/presentation-targets.ts). Without its
 // ticket a canvas is neither acquired nor presented, and its views render into
 // an engine-owned stand-in so cameras, scene data and new GPU jobs continue
@@ -288,7 +305,6 @@ if(!mesh.includes('vertexRange?: { first: number; count: number }')){
   mesh=mesh.replace(declaration,declaration+'\n    /** Absolute vertex extent in a packed family; absent for an unsliced producer. */\n    vertexRange?: { first: number; count: number };');
   mesh=mesh.replace(packed,packed+'\n            vertexRange: { first: s.vertexBase, count: s.vertexCount },');
 }
-mesh=mesh.replace('sourceGeometry?: { positions: Float32Array; indices: Uint32Array; revision: number }','sourceGeometry?: { positions: Float32Array; indices: Uint32Array; contactKeys?: Uint32Array; revision: number }');
 if(!mesh.includes('sourceGeometry?: { positions: Float32Array; indices: Uint32Array; contactKeys?: Uint32Array; revision: number }')){
   const declaration='    vertexRange?: { first: number; count: number };';
   const packed='    for (const s of packed.slices) {\n        resources.meshes.replace(s.handle, {';
@@ -353,7 +369,7 @@ if(!phases.includes(primaryMarker)){
  phases=phases.replace("import { captureGeometryPass } from './phase-geometry';","import { captureGeometryPass, PhaseGeometryCapture } from './phase-geometry';");
  phases=phases.replace('readonly geometryAdapter?: "standard-material";','readonly geometryAdapter?: "standard-material" | "screen-effect";');
 }
-
+// perf-impl-186: under default MAIN (primary producer owns the view) no
 // post-main original-beauty image pass is scheduled: the MAIN page clears and
 // covers the final target. Tonemapping's camera loop also drives the
 // EffectPasses before/after chain (bloom, effect stack); outline encodes its
@@ -410,14 +426,6 @@ if(!gpu.includes(pipelineMarker)){
 `;
   gpu=gpu.slice(0,start)+tracked+gpu.slice(end);
   gpu=`${pipelineMarker}\nimport { retainRenderPipelineSource } from './pipeline-source';\n`+gpu;
-}
-// Upgrade both a fresh install and an earlier tracked-pipeline seam. The raw
-// device compiles the color-free depth variant once, not inside a draw frame.
-const depthOnlyMarker='/* TRUEFF_MAIN_DEPTH_ONLY_0103 */';
-if(!gpu.includes(depthOnlyMarker)){
-  const anchor='descriptor, shaderSources)';
-  if(gpu.split(anchor).length!==5)throw Error('MAIN native depth-only pipeline registration changed');
-  gpu=gpu.replaceAll(anchor,'descriptor, shaderSources, d)')+'\n'+depthOnlyMarker+'\n';
 }
 if(!coreBarrel.includes(phaseMarker))coreBarrel+=`\n${phaseMarker}\nexport { PhaseGeometryCapture } from './phase-geometry';\nexport type { PhaseGeometryDraw } from './phase-geometry';\n`;
 if(!runtimeBarrel.includes(pipelineMarker))runtimeBarrel+=`\n${pipelineMarker}\nexport { renderPipelineSource } from './pipeline-source';\nexport type { RenderPipelineSource } from './pipeline-source';\n`;
@@ -485,9 +493,16 @@ if(!preprocess.includes(spatialMarker)){
 if(!forward.includes(spatialMarker)){
   const anchor='    for (let i = 0; i < state.frameCount; i++) {\n        const item = state.frameDraws[i]!;\n        const stage = materialGeometryStage(world, item.r.t);';
   if(forward.split(anchor).length!==2)throw Error('MAIN source workset geometry visitor changed');
-  forward=forward.replace(anchor,'    const visibleMeshes = visibleSourceMeshes(world, slot);\n'+anchor.replace('        const stage',
-    '        if (visibleMeshes && isMeshInstanceDraw(world, item.draw) && !visibleMeshes.has(item.draw.mesh)) continue;\n        const stage'));
-  if(!forward.includes('import { visibleSourceMeshes } from "./source-workset";'))forward='import { visibleSourceMeshes } from "./source-workset";\n'+forward;
+  forward=forward.replace(anchor,'    const visibleMeshes = visibleSourceMeshes(world, slot);\n'+
+    '    const visibleInstances = visibleSourceInstances(world, slot);\n'+
+    '    const visibleByMesh = new Map();\n'+
+    '    for (const instance of visibleInstances ?? []) { const members = visibleByMesh.get(instance.mesh) ?? []; members.push(instance); visibleByMesh.set(instance.mesh, members); }\n'+
+    anchor.replace('        const stage',
+      '        if (visibleMeshes && isMeshInstanceDraw(world, item.draw) && !visibleMeshes.has(item.draw.mesh)) continue;\n        const stage'));
+  const sourceWorksetImport='import { visibleSourceMeshes } from "./source-workset";';
+  const upgradedSourceWorksetImport='import { visibleSourceMeshes, visibleSourceInstances } from "./source-workset";';
+  if(forward.includes(sourceWorksetImport))forward=forward.replace(sourceWorksetImport,upgradedSourceWorksetImport);
+  else if(!forward.includes(upgradedSourceWorksetImport)&&!forward.includes('import { visibleSourceMeshes'))forward=upgradedSourceWorksetImport+'\n'+forward;
   forward+='\n'+spatialMarker+'\n';
 }
 // The broad phase must bound instance extraction too, not just filter mesh
@@ -496,16 +511,20 @@ if(!forward.includes(spatialMarker)){
 // capacities keep their own owner; an unknown native view keeps its old bound.
 const visibleInstanceCapacity='(visibleMeshes?.get(item.draw.mesh) ?? meshInstanceDrawCapacity(world, item.draw))';
 if(!forward.includes(visibleInstanceCapacity)){
-  const anchor='?? meshInstanceDrawCapacity(world, item.draw),';
-  if(forward.split(anchor).length!==2)throw Error('MAIN spatial instance extent owner changed');
-  forward=forward.replace(anchor,'?? '+visibleInstanceCapacity+',');
+  const anchor='?? meshInstanceDrawCapacity(world, item.draw)';
+  const occurrences=forward.split(anchor).length-1;
+  if(occurrences!==1)throw Error('MAIN spatial instance extent owner changed');
+  forward=forward.replace(anchor,'?? '+visibleInstanceCapacity);
 }
 const spatialSource=await readFile(resolve(project,'packages/ascii-shader/spatial-index.ts'),'utf8');
 const worksetSource=await readFile(resolve(project,'engine-seam/engine/source-workset.ts'),'utf8');
 const posedBoundSource=await readFile(resolve(project,'engine-seam/engine/posed-bound-producer.ts'),'utf8');
+const gpuIndexedPosedBoundSource=await readFile(resolve(project,'engine-seam/engine/gpu-indexed-posed-bound.ts'),'utf8');
 const {transformGltfPosedBoundProducer}=await import('./posed-bound-material.mjs');
 skinning=transformGltfPosedBoundProducer(skinning);
 const sourceEnvironmentExport='export { sourceViewWorkset, SourceEnvironment, registerSourceEnvironmentAuthority, type SourceEnvironmentAuthority, type SourceEnvironmentClass } from "./source-workset";';
+const candidateExport='export { sourceCandidateNodes } from "./source-workset";';
+if(!barrel.includes(candidateExport))barrel+='\n'+candidateExport+'\n';
 if(!barrel.includes(sourceEnvironmentExport)){
   const oldSourceWorksetExport='export { sourceViewWorkset } from "./source-workset";';
   if(barrel.includes(oldSourceWorksetExport))barrel=barrel.replace(oldSourceWorksetExport,sourceEnvironmentExport);
@@ -545,7 +564,10 @@ await writeFile(viewPath,view);
 await writeFile(coreBarrelPath,coreBarrel);
 await writeFile(meshPath,mesh);
 await writeFile(primitivePath,primitives);
+await writeFile(globalTransformPath,globalTransform);
 await writeFile(phasesPath,phases);
+const {transformPreferredGpuLimits}=await import('./preferred-gpu-limits.mjs');
+gpu=transformPreferredGpuLimits(gpu);
 await writeFile(gpuPath,gpu);
 await writeFile(runtimeBarrelPath,runtimeBarrel);
 await writeFile(physicsRuntimePath,physicsRuntime);
@@ -556,10 +578,11 @@ await writeFile(resolve(engine,'src/core/rendering/presentation-targets.ts'),pre
 await writeFile(resolve(engine,'src/engine/runtime/pipeline-source.ts'),pipelineSource);
 await writeFile(resolve(engine,'src/standard/rendering/main-spatial-index.ts'),spatialSource);
 await writeFile(resolve(engine,'src/standard/rendering/posed-bound-producer.ts'),posedBoundSource);
+await writeFile(resolve(engine,'src/standard/rendering/gpu-indexed-posed-bound.ts'),gpuIndexedPosedBoundSource);
 await writeFile(resolve(engine,'src/standard/rendering/source-workset.ts'),worksetSource);
 const {applySourceMaterialMetadata}=await import('./material-source.mjs');
 await applySourceMaterialMetadata(engine);
-
+// perf-impl-182: build-time semantic sidecars for static glTF documents (after the material metadata digest).
 const {applyStaticSourceSemantic}=await import('./static-source-semantic.mjs');
 await applyStaticSourceSemantic(engine);
 const {applyAuthoredConstruction}=await import('./authored-construction.mjs');
@@ -568,12 +591,14 @@ const {applyGpuIndexedSourceProducer}=await import('./gpu-indexed-source-produce
 await applyGpuIndexedSourceProducer(engine);
 const {applyMaterialRecipes}=await import('./material-recipes.mjs');
 await applyMaterialRecipes(engine);
+const {applyVertexPoseProgram}=await import('./vertex-pose-program.mjs');
+await applyVertexPoseProgram(engine);
 const {applyMobileOrbitPatch}=await import('./mobile-orbit.mjs');
 await applyMobileOrbitPatch(engine);
 const {applyTypeContracts}=await import('./type-contracts.mjs');
 await applyTypeContracts(engine);
-const {applyNativeInstanceFrontier}=await import('./native-instance-frontier.mjs');
-await applyNativeInstanceFrontier(engine);
+const {applyWorldAbortPatch}=await import('./world-abort.mjs');
+await applyWorldAbortPatch(engine);
 await writeFile(loadingPath,loading);
 await writeFile(appPath,app);
 await writeFile(skinningPath,skinning);

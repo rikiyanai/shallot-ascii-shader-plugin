@@ -1,38 +1,16 @@
-/** Incremental broad phase. Bounds choose work, never glyphs or visibility
- * acceptance. A caller's exact culler still decides individual instances. */
 export type SpatialBounds=readonly [number,number,number,number,number,number];
-type Entry<T>={bounds:SpatialBounds;value:T;node?:Node<T>};
-
-
-
-type Node<T>={id:number;low:[number,number,number];size:number;parent?:Node<T>;children:(Node<T>|undefined)[];entries:Set<Entry<T>>;count:number;revision:number;box?:{revision:number;bounds:SpatialBounds};values?:{revision:number;list:T[]}};
+type Entry<T>={id:number;bounds:SpatialBounds;value:T;node?:Node<T>};
+type Node<T>={id:number;low:[number,number,number];size:number;parent?:Node<T>;children:(Node<T>|undefined)[];entries:Set<Entry<T>>;count:number;revision:number;values?:{revision:number;list:T[]}};
 function contains<T>(node:Node<T>,b:SpatialBounds):boolean{
  return b[0]>=node.low[0]&&b[1]>=node.low[1]&&b[2]>=node.low[2]&&
   b[3]<=node.low[0]+node.size&&b[4]<=node.low[1]+node.size&&b[5]<=node.low[2]+node.size;
 }
-function outside(b:SpatialBounds,planes:ArrayLike<number>,offset:number):boolean{
- for(let i=0;i<6;i++){
-  const at=offset+i*4,nx=planes[at]!,ny=planes[at+1]!,nz=planes[at+2]!,d=planes[at+3]!;
-  const x=nx*(nx>=0?b[3]:b[0]),y=ny*(ny>=0?b[4]:b[1]),z=nz*(nz>=0?b[5]:b[2]);
-  // The original culler runs f32; broad-phase rejection is deliberately
-  // looser than it, including at large world coordinates and plane tangency.
-  if(x+y+z+d < -1e-5*(1+Math.abs(x)+Math.abs(y)+Math.abs(z)+Math.abs(d)))return true;
- }
- return false;
-}
-/** No world-distance cells or scene extent. The root grows by powers of two;
- * only the changed entry is reinserted. Crossing a split never loses a form:
- * an entry which spans children stays in their parent. */
 export class SpatialIndex<K,T>{
  private root?:Node<T>;
  private readonly entries=new Map<K,Entry<T>>();
  private readonly unbounded=new Set<Entry<T>>();
- private readonly stack:Node<T>[]=[];
-
  private nodeIds=0;
  private node(low:[number,number,number],size:number,parent?:Node<T>):Node<T>{return {id:++this.nodeIds,low,size,parent,children:[],entries:new Set(),count:0,revision:0};}
- /** Reports changed membership, bounds or value identity. Unchanged notifications must not force
-  * every camera to traverse the hierarchy again, including unbounded rows. */
  set(key:K,bounds:SpatialBounds|undefined,value:T):boolean{
   let entry=this.entries.get(key);
   const valid=!!bounds&&bounds.every(Number.isFinite)&&!bounds.some((n,i)=>i<3&&n>bounds![i+3]!);
@@ -40,12 +18,11 @@ export class SpatialIndex<K,T>{
    if(entry.node&&valid&&entry.bounds.every((n,i)=>n===bounds![i]))return false;
    if(!valid&&this.unbounded.has(entry))return false;
   }
-  if(entry)this.detach(entry);else{entry={bounds:[0,0,0,0,0,0],value};this.entries.set(key,entry);}
+  if(entry)this.detach(entry);else{entry={id:++this.nodeIds,bounds:[0,0,0,0,0,0],value};this.entries.set(key,entry);}
   entry.value=value;
   if(!valid){
    this.unbounded.add(entry);return true;
   }
-  // valid establishes the finite ordered extent; keep this narrowing local.
   bounds=bounds!;
   entry.bounds=[...bounds];
   if(!this.root){
@@ -88,46 +65,19 @@ export class SpatialIndex<K,T>{
   if(!this.root?.count)this.root=undefined;
  }
  delete(key:K):void{const entry=this.entries.get(key);if(!entry)return;this.detach(entry);this.entries.delete(key);}
- query(planes:ArrayLike<number>,visit:(value:T)=>void,offset=0):void{
-  for(const entry of this.unbounded)visit(entry.value);
-  const stack=this.stack;stack.length=0;if(this.root)stack.push(this.root);
-  while(stack.length){
-   const node=stack.pop()!,lo=node.low,size=node.size;
-   if(!node.count||outside([lo[0],lo[1],lo[2],lo[0]+size,lo[1]+size,lo[2]+size],planes,offset))continue;
-   for(const entry of node.entries)if(!outside(entry.bounds,planes,offset))visit(entry.value);
-   for(const child of node.children)if(child?.count)stack.push(child);
-  }
- }
- /** The subtree's tight aggregate bounds (entries and live children). */
- private tight(node:Node<T>):SpatialBounds{
-  if(node.box?.revision===node.revision)return node.box.bounds;
-  const b:[number,number,number,number,number,number]=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
-  const grow=(o:SpatialBounds)=>{for(let k=0;k<3;k++){b[k]=Math.min(b[k]!,o[k]!);b[k+3]=Math.max(b[k+3]!,o[k+3]!);}};
-  for(const entry of node.entries)grow(entry.bounds);
-  for(const child of node.children)if(child?.count)grow(this.tight(child));
-  node.box={revision:node.revision,bounds:b};return b;
- }
  private members(node:Node<T>):readonly T[]{
   if(node.values?.revision===node.revision)return node.values.list;
   const list:T[]=[];for(const entry of node.entries)list.push(entry.value);
   for(const child of node.children)if(child?.count)list.push(...this.members(child));
   node.values={revision:node.revision,list};return list;
  }
-
-
-
-
- select(planes:ArrayLike<number>,adequate:(bounds:SpatialBounds)=>boolean,parent:(bounds:SpatialBounds,values:readonly T[],key:number)=>void,visit:(value:T)=>void,offset=0):void{
-  for(const entry of this.unbounded)visit(entry.value);
-  const stack:Node<T>[]=[];if(this.root)stack.push(this.root);
-  while(stack.length){
-   const node=stack.pop()!,lo=node.low,size=node.size;
-   if(!node.count||outside([lo[0],lo[1],lo[2],lo[0]+size,lo[1]+size,lo[2]+size],planes,offset))continue;
-   const bounds=this.tight(node);if(outside(bounds,planes,offset))continue;
-   if(node.count>1&&adequate(bounds)){parent(bounds,this.members(node),node.id);continue;}
-   for(const entry of node.entries)if(!outside(entry.bounds,planes,offset))visit(entry.value);
-   for(const child of node.children)if(child?.count)stack.push(child);
-  }
+ candidates():{readonly key:number;readonly depth:number;readonly members:readonly T[]}[]{
+  const out:{key:number;depth:number;members:readonly T[]}[]=[...this.unbounded].map(entry=>({key:entry.id,depth:0,members:[entry.value]}));if(!this.root)return out;
+  const stack:[Node<T>,number][]=[[this.root,0]];
+  while(stack.length){const [node,depth]=stack.pop()!;if(!node.count)continue;
+   out.push({key:node.id,depth,members:this.members(node)});
+   for(const child of node.children)if(child?.count)stack.push([child,depth+1]);}
+  return out.sort((a,b)=>a.depth-b.depth||a.key-b.key);
  }
- clear():void{this.root=undefined;this.entries.clear();this.unbounded.clear();this.stack.length=0;}
+ clear():void{this.root=undefined;this.entries.clear();this.unbounded.clear();}
 }

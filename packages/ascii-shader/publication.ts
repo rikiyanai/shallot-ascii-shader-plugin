@@ -3,38 +3,8 @@ import {nativeScalarFont} from './native-font.ts';
 import {displayCharacters,assertPaintEqualsExport,OCCLUDED_FLAG,type TextFrame,type TextCharacter} from './text/text-frame.ts';
 import {gpuNativeFontAddresses,requestGpuNativeTapeExport,validateGpuNativeTape,GPU_NATIVE_WORD_STRIDE,type GpuNativeFontAddress,type GpuNativeTape,type GpuNativeTapeReadback} from './gpu-native-tape.ts';
 
-const SHADER=/* wgsl */`
-struct Params {extent:vec4f,pageShift:vec4f}
-struct Glyph {pen:vec2f,code:u32,foreground:u32}
-@group(0) @binding(0) var<uniform> params:Params;
-@group(0) @binding(1) var<storage,read> glyphs:array<Glyph>;
-@group(0) @binding(2) var atlas:texture_2d<f32>;
-@group(0) @binding(3) var appearance:texture_2d<f32>;
-struct V { @builtin(position) position:vec4f,@location(0) uv:vec2f,@location(1) @interpolate(flat) code:u32,@location(2) @interpolate(flat) foreground:u32 }
-@vertex fn glyphVertex(@builtin(vertex_index) vertex:u32,@builtin(instance_index) instance:u32)->V{
- let corners=array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),vec2f(0,1),vec2f(1,0),vec2f(1,1));
- let g=glyphs[instance];let uv=corners[vertex]*vec2f(32,17);let p=(g.pen+params.pageShift.xy+vec2f(-8,0)+uv)/params.extent.xy*vec2f(2,-2)+vec2f(-1,1);
- return V(vec4f(p,0,1),uv,g.code,g.foreground);
-}
-@fragment fn glyphFragment(v:V)->@location(0) vec4f{
- let cell=vec2u(v.code%32u,v.code/32u)*32u;
- let ink=textureLoad(atlas,vec2i(cell+vec2u(v.uv)),0).r;if(ink<0.5){discard;}
- return unpack4x8unorm(v.foreground);
-}
-@vertex fn pageVertex(@builtin(vertex_index) vertex:u32)->@builtin(position) vec4f{
- let xy=vec2f(f32(vertex&1u)*4.0-1.0,f32(vertex>>1u)*4.0-1.0);return vec4f(xy,0,1);
-}
-@fragment fn pageFragment(@builtin(position) p:vec4f)->@location(0) vec4f{
- if(params.extent.z<0.5&&params.extent.w<0.5){return vec4f(1);}
- let color=textureLoad(appearance,vec2i(p.xy),0);
- if(params.extent.z>0.5){return color;}
- let alpha=select(1.0,color.a,params.extent.w>0.5);
- return vec4f(vec3f(alpha),alpha);
-}
-`;
-
 /**
- * Direct presentation of the canonical GPU tape.  Unlike SHADER, this path
+ * Direct presentation of the canonical GPU tape.  This path
  * has no host-built instance array: one 32-word sealed record is one intact
  * native occurrence, and the count is copied into an indirect draw argument
  * on the same command encoder.  The tape's font address is resolved through
@@ -75,16 +45,12 @@ struct V { @builtin(position) position:vec4f,@location(0) uv:vec2f,@location(1) 
 export class NativePublication<T extends TextFrame=TextFrame> {
   private readonly atlas:GPUTexture;
   private readonly glyphIds=new Map<string,{code:number;advance:number}>();
-  private readonly pipelines=new Map<GPUTextureFormat,{glyph:GPURenderPipeline;page:GPURenderPipeline}>();
-  private readonly module:GPUShaderModule;
-  private readonly layout:GPUBindGroupLayout;
   private readonly gpuTapeModule:GPUShaderModule;
   private readonly gpuTapeLayout:GPUBindGroupLayout;
   private readonly gpuTapePipelines=new Map<GPUTextureFormat,{glyph:GPURenderPipeline;page:GPURenderPipeline}>();
   private readonly gpuFontAddresses:readonly GpuNativeFontAddress[];
   private readonly gpuFontCodes:GPUBuffer;
   private glyphs:GPUBuffer;
-  private count=0;
   private current?:T;
   private parameters:GPUBuffer[]=[];
   constructor(private readonly device:GPUDevice,glyphs:readonly NativeGlyph[]){
@@ -111,13 +77,6 @@ export class NativePublication<T extends TextFrame=TextFrame> {
     this.gpuFontCodes=device.createBuffer({label:'MAIN compiled native font atlas addresses',size:Math.max(4,fontCodes.byteLength),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
     if(fontCodes.byteLength)device.queue.writeBuffer(this.gpuFontCodes,0,fontCodes);
     this.glyphs=device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
-    this.module=device.createShaderModule({label:'MAIN single native publication',code:SHADER});
-    this.layout=device.createBindGroupLayout({entries:[
-      {binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{type:'uniform'}},
-      {binding:1,visibility:GPUShaderStage.VERTEX,buffer:{type:'read-only-storage'}},
-      {binding:2,visibility:GPUShaderStage.FRAGMENT,texture:{sampleType:'float'}},
-      {binding:3,visibility:GPUShaderStage.FRAGMENT,texture:{sampleType:'float'}},
-    ]});
     this.gpuTapeModule=device.createShaderModule({label:'MAIN direct sealed native tape publication',code:GPU_TAPE_SHADER});
     this.gpuTapeLayout=device.createBindGroupLayout({label:'MAIN direct sealed native tape bindings',entries:[
       {binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{type:'uniform'}},
@@ -127,47 +86,7 @@ export class NativePublication<T extends TextFrame=TextFrame> {
       {binding:4,visibility:GPUShaderStage.FRAGMENT,texture:{sampleType:'float'}},
     ]});
   }
-  publish(frame:T):void{
-    const instances:number[]=[];
-    const painted:TextCharacter[]=[];
-    for(const char of displayCharacters(frame)){
-      const [cp,x,y,advance,flags,foreground]=char;
-      if(flags&OCCLUDED_FLAG)continue;
-      const ch=String.fromCodePoint(cp),glyph=this.glyphIds.get(ch);
-      if(!glyph||glyph.advance!==advance)throw Error(`Native publication missing glyph/advance ${ch}`);
-      const pen:TextCharacter=[cp,Math.fround(x),Math.fround(y),advance,flags,foreground,char[6]];
-      painted.push(pen);
-      if(ch!==' '&&ch!=='　')instances.push(pen[1],pen[2],glyph.code,foreground);
-    }
-    assertPaintEqualsExport(frame,painted);
-    const bytes=Math.max(16,instances.length*4);
-    if(this.glyphs.size<bytes){this.glyphs.destroy();this.glyphs=this.device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});}
-    const floats=new Float32Array(instances),words=new Uint32Array(floats.buffer);
-    for(let i=2;i<words.length;i+=4){words[i]=instances[i]!;words[i+1]=instances[i+1]!;}
-    if(instances.length)this.device.queue.writeBuffer(this.glyphs,0,floats);
-    this.count=instances.length/4;this.current=frame;
-  }
   get frame():T|undefined{return this.current;}
-  encode(encoder:GPUCommandEncoder,appearance:GPUTextureView|undefined,target:GPUTextureView,format:GPUTextureFormat,width:number,height:number,ascii:boolean,stacked:boolean,overlay=false):void{
-    appearance??=this.atlas.createView(); // Unread binding in opaque ASCII mode.
-    let pipelines=this.pipelines.get(format);
-    if(!pipelines){
-      const layout=this.device.createPipelineLayout({bindGroupLayouts:[this.layout]});
-      pipelines={
-        glyph:this.device.createRenderPipeline({layout,vertex:{module:this.module,entryPoint:'glyphVertex'},fragment:{module:this.module,entryPoint:'glyphFragment',targets:[{format}]}}),
-        page:this.device.createRenderPipeline({layout,vertex:{module:this.module,entryPoint:'pageVertex'},fragment:{module:this.module,entryPoint:'pageFragment',targets:[{format}]}}),
-      };this.pipelines.set(format,pipelines);
-    }
-    const params=this.device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM,mappedAtCreation:true});
-    const shift=this.current?.page_shift_px??[0,0];
-    new Float32Array(params.getMappedRange()).set([width,height,Number(!ascii||overlay),Number(stacked),shift[0],shift[1],0,0]);params.unmap();this.parameters.push(params);
-    const group=this.device.createBindGroup({layout:this.layout,entries:[{binding:0,resource:{buffer:params}},{binding:1,resource:{buffer:this.glyphs}},{binding:2,resource:this.atlas.createView()},{binding:3,resource:appearance}]});
-    const pass=encoder.beginRenderPass({label:'MAIN published native text',colorAttachments:[{view:target,loadOp:overlay?'load':'clear',storeOp:'store',clearValue:{r:0,g:0,b:0,a:0}}]});
-    pass.setBindGroup(0,group);
-    if(!overlay){pass.setPipeline(pipelines.page);pass.draw(3);}
-    if(ascii&&this.current&&this.count){pass.setPipeline(pipelines.glyph);pass.draw(6,this.count);}
-    pass.end();
-  }
   /**
    * Present an already sealed GPU tape without materialising a NativeFrame or
    * uploading a host instance array.  Callers must keep the tape buffers alive
@@ -225,11 +144,6 @@ export class NativePublication<T extends TextFrame=TextFrame> {
    * encoder operation. Both names use the same sealed-tape path. */
   encodeGpu(encoder:GPUCommandEncoder,tapes:GpuNativeTape|readonly GpuNativeTape[],appearance:GPUTextureView|undefined,target:GPUTextureView,format:GPUTextureFormat,width:number,height:number,ascii:boolean,stacked:boolean,overlay=false):void{
     this.publishGpu(encoder,tapes,appearance,target,format,width,height,ascii,stacked,overlay);
-  }
-  /** Export the same sealed tape that was displayed. This intentionally
-   * schedules a readback and is never part of the display frame. */
-  requestGpuExport(encoder:GPUCommandEncoder,tape:GpuNativeTape):GpuNativeTapeReadback{
-    return requestGpuNativeTapeExport(this.device,encoder,tape,this.gpuFontAddresses);
   }
   submitted():void{for(const b of this.parameters)b.destroy();this.parameters.length=0;}
   dispose():void{this.submitted();this.glyphs.destroy();this.gpuFontCodes.destroy();this.atlas.destroy();}

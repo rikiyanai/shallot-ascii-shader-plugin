@@ -23,19 +23,19 @@ export interface PhaseGeometryDraw {
 /** Opt-in observation of actual native draws. Recording never reissues a draw,
  * changes its state, or guesses an emitter from an example or resource name. */
 export const PhaseGeometryCapture={create:()=>({enabled:false,includeStandard:false,views:new WeakMap<View,PhaseGeometryDraw[]>(),
-
-
+  /** A primary producer replaces beauty, not simulation or phase preparation.
+   * Its completion runs once after capture and before any postFX. */
   isPrimary:undefined as undefined|(()=>boolean),
   primary:undefined as undefined|((world:World,view:View,eid:number)=>(()=>void)|undefined)})};
 
-
-
-
-
-
-
-
-
+/** perf-impl-186: whether the primary producer owns this view's final image.
+ * The same predicate the plugin selects primary by: capture enabled, the
+ * producer reports primary (ASCII on, no mesh/overlay view), and a canvas
+ * presentation view (attachTexture scene data keeps its native render). Its
+ * final pass clears the target and draws the whole page, so post-main image
+ * work for such a view (tonemapping with its before/after effect chain, i.e.
+ * bloom and the effect stack, and outline) has no reader. Geometry, depth,
+ * shadows, SSAO, fog and sky stay: the replayed field shading reads them. */
 export function primaryOwnsView(world:World,view:Pick<View,'canvas'|'context'>|undefined):boolean{
   const capture=world.resource(PhaseGeometryCapture);
   return capture.enabled&&capture.isPrimary?.()===true&&!!view?.canvas&&!!view.context;

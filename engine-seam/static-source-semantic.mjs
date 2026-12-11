@@ -1,21 +1,21 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/** STATIC-SOURCE SEMANTIC SIDECAR.
+ *
+ * The first native frame waits for worker compilation of every first-view
+ * source (README :12-13). A static glTF asset's source revision never changes
+ * between builds, so the build compiles its exact semantic residual once (the
+ * same `sourceSemanticAssetBuilder` route the Numabe map already ships) and
+ * publishes it next to the asset as `<asset>.main-semantic.gz`. At runtime the
+ * patched `loadGltf` fetches that sidecar in parallel with the document and
+ * attaches each mesh's bytes as `MeshData.semantic`; the existing MAIN source
+ * cache then registers it through its baked numeric route instead of a worker
+ * compile. Nothing else changes: imported scene bytes, controls, cameras and
+ * geometry stay as they are, and a missing, stale or mismatched sidecar
+ * attaches NOTHING (every mesh keeps its worker compilation).
+ *
+ * Layout (little-endian u32 words, then payloads each padded to 4 bytes):
+ *   [MAGIC, VERSION, meshCount, 8 words = SHA-256 of the exact document bytes,
+ *    meshCount x (vertexCount, indexCount, semanticBytes)] payloads...
+ * vertexCount/indexCount are the decoded MeshData counts (8 floats a vertex). */
 import {readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 

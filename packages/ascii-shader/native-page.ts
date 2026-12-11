@@ -106,7 +106,9 @@ export class NativePage {
       for(const candidate of neighborhood.occurrences){
         const glyph=this.font.get(candidate.text);
         if(!glyph||[...candidate.text].length!==1||!glyph.points.length)error(neighborhood.id,`unavailable intact occurrence ${candidate.id}`);
-        if(!Number.isSafeInteger(candidate.x)||!Number.isSafeInteger(candidate.row)||candidate.x<0||candidate.row<0||candidate.x+glyph!.advance>width||candidate.row*17+17>height)error(neighborhood.id,`occurrence outside native page ${candidate.id}`);
+        // A row whose start lies inside the page is a page row (the rows below:
+        // ceil(height/17)), so a glyph in a partial bottom row exports as drawn.
+        if(!Number.isSafeInteger(candidate.x)||!Number.isSafeInteger(candidate.row)||candidate.x<0||candidate.row<0||candidate.x+glyph!.advance>width||candidate.row*17>=height)error(neighborhood.id,`occurrence outside native page ${candidate.id}`);
         const claimed=new Set<number>();let completeInk=false;
         for(const contribution of candidate.contributions){
           if(!contribution.source||!contribution.pixels.length)error(neighborhood.id,`empty ink contribution ${candidate.id}`);

@@ -2,12 +2,12 @@ import font from './native-glyphs.json' with {type:'json'};
 import {nativeScalarFont} from './native-font.ts';
 import {NativePage} from './native-page.ts';
 import {NativePresentation,type PresentedNativeFrame,type NativeSupport} from './native-presentation.ts';
-import type {ArticulationResult} from './gpu-articulation.ts';
+import type {ArticulationResult} from './b4-articulation.ts';
 import type {ConstructionMetrics} from './native-construction.ts';
 import type {PresentationMode} from './text/text-frame.ts';
 
-
-
+/** Immutable display snapshot. Reading it is an operator export operation;
+ * normal drawing uses results[].resident.tape and never calls this module. */
 export interface ResidentNativeSnapshot {
  readonly results:readonly ArticulationResult[];
  readonly width:number;readonly height:number;readonly serial:number;

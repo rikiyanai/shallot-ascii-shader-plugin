@@ -1,11 +1,7 @@
-import type {NativeGlyph,NativeOccurrence} from './native-page.ts';
-import type {NativePattern} from './native-layout.ts';
-import type {NativeSupport} from './native-presentation.ts';
-import type {DrawingFieldView} from './field-readback.ts';
+import type {NativeGlyph} from './native-page.ts';
 
-/** An authored text source has its own lifetime; it is not a triangle mesh or
- * a texture to OCR. This domain is never encoded into the fragment field. */
-export const SEMANTIC_TEXT_DOMAIN=0x20000000;
+/** An authored text source has its own lifetime; it is not a triangle mesh or a texture to OCR: the field leaves
+ * the engine's text quads out (surface-fields.ts) and the page draws the string as native text. */
 export interface NativeLabel {
  readonly id:string;readonly reference:number;readonly text:string;
  readonly anchor:readonly [number,number,number];readonly pivot:readonly [number,number];
@@ -25,54 +21,34 @@ export function nativeLabelForeground(color:number,opacity:number):number{
  const ink=rgb.map(c=>Math.round(c*gain));
  return ((Math.round(Math.max(0,Math.min(1,opacity))*255)<<24)|ink[2]!<<16|ink[1]!<<8|ink[0]!)>>>0;
 }
-/** Source strings reflow as WHOLE words in native Saitamaar metrics. Their
- * anchor, content and lifetime come from the same live World as geometry.
- * No original-font quads, pixels or example identifiers select characters. */
-export function constructNativeLabels(labels:readonly NativeLabel[],glyphs:readonly NativeGlyph[],fields:readonly DrawingFieldView[]):{
- patterns:NativePattern[];supports:Map<string,NativeSupport>;unresolved:string[];
-}{
- const font=new Map(glyphs.map(g=>[g.text,g])),patterns:NativePattern[]=[],supports=new Map<string,NativeSupport>(),unresolved:string[]=[];
+/** Whole-word native layout from the live source; unsupported scalars reject the whole label. */
+export function residentLabelGlyphs(labels:readonly NativeLabel[],glyphs:readonly NativeGlyph[]):{words:Uint32Array;anchors:Float32Array;count:number}{
+ const font=new Map(glyphs.map((g,i)=>[g.text,[i,g.advance] as const]));
+ const words:number[]=[],anchors:number[]=[];
  for(const label of labels){
-  if([...label.text].some(c=>c!=='\n'&&c!=='\r'&&!font.has(c))){unresolved.push(`${label.id}:authored text contains an unavailable native scalar`);continue;}
-  const maxWidth=Number.isFinite(label.maxEmWidth)?Math.max(16,label.maxEmWidth*16):Infinity;
-  const lines:{text:string;offset:number}[]=[];let scalar=0;
+  if([...label.text].some(c=>c!=='\n'&&c!=='\r'&&!font.has(c)))continue;
+  const maxWidth=Number.isFinite(label.maxEmWidth)?Math.max(16,label.maxEmWidth*16):Infinity,lines:string[]=[];
   for(const explicit of label.text.replace(/\r\n?/g,'\n').split('\n')){
-   let line='',lineStart=scalar,width=0;
+   let line='',width=0;
    for(const word of explicit.match(/\S+\s*|\s+/gu)??['']){
-    const advance=[...word].reduce((sum,c)=>sum+font.get(c)!.advance,0);
-    if(line&&width+advance>maxWidth){lines.push({text:line,offset:lineStart});lineStart=scalar;line='';width=0;}
-    line+=word;width+=advance;scalar+=[...word].length;
+    const advance=[...word].reduce((sum,c)=>sum+font.get(c)![1],0);
+    if(line&&width+advance>maxWidth){lines.push(line);line='';width=0;}
+    line+=word;width+=advance;
    }
-   lines.push({text:line,offset:lineStart});scalar++;
+   lines.push(line);
   }
-  const widths=lines.map(line=>[...line.text].reduce((sum,c)=>sum+font.get(c)!.advance,0)),width=Math.max(...widths),height=lines.length*17;
-  const origin=Math.round(label.anchor[0]-width*label.pivot[0]),row=Math.round((label.anchor[1]-height*label.pivot[1])/17);
-  // Retained source labels that are wholly hidden stay hidden. Partial
-  // clipping/occlusion needs a native word-level construction, not masking
-  // font pixels or printing a hidden background label through a solid.
-  let hidden=false;
-  if(label.depthBias>=0)for(const view of fields){
-   if(view.camera!==label.camera)continue;
-   const sample=view.field.sample((label.anchor[0]-view.rect.x)/view.rect.width*view.field.width,(label.anchor[1]-view.rect.y)/view.rect.height*view.field.height);
-   if(sample&&sample.kind==='entity'&&sample.radiance[3]>=.99&&sample.depth>label.anchor[2]+1e-6){hidden=true;break;}
-  }
-  if(hidden)continue;
-  // Native MAIN uses white paper. Preserve source chroma and opacity while
-  // mapping bright lettering to readable ink on that paper.
-  const occurrences:NativeOccurrence[]=[],foreground=nativeLabelForeground(label.color,label.opacity);
+  const widths=lines.map(line=>[...line].reduce((sum,c)=>sum+font.get(c)![1],0)),width=Math.max(...widths),foreground=nativeLabelForeground(label.color,label.opacity);
+  const origin=Math.round(label.anchor[0]-width*label.pivot[0]),top=Math.round((label.anchor[1]-lines.length*17*label.pivot[1])/17);
   for(const [r,line]of lines.entries()){
-   let x=Math.round((width-widths[r]!)*(label.justify===1?.5:label.justify===2?1:0));
-   for(const [i,text]of [...line.text].entries()){
-    const glyph=font.get(text)!;
-    if(glyph.points.length)occurrences.push({id:`${label.id}/scalar-${line.offset+i}`,text,x,row:r,foreground,
-     contributions:[{source:label.id,kind:'text',pixels:glyph.points.map((_,pixel)=>pixel)}]});
-    x+=glyph.advance;
+   let x=origin+Math.round((width-widths[r]!)*(label.justify===1?.5:label.justify===2?1:0));
+   for(const c of line){
+    const [address,advance]=font.get(c)!;
+    if(glyphs[address]!.points.length&&top+r>=0){
+     words.push(x>>>0,(top+r)|(advance<<16),address,foreground);anchors.push(label.anchor[0],label.anchor[1],label.anchor[2],label.depthBias);
+    }
+    x+=advance;
    }
   }
-  if(!occurrences.length)continue;
-  patterns.push({id:label.id,origin:[origin,row],occurrences,contacts:[],paper:[],requiredSources:[label.id]});
-  supports.set(label.id,{configuration:JSON.stringify([label.text,label.justify,label.maxEmWidth,label.pivot,label.opacity,label.color,label.depthBias]),
-   points:new Map([[label.id,[label.anchor[0],label.anchor[1]]]]),owners:[{reference:label.reference,source:SEMANTIC_TEXT_DOMAIN,kind:'entity'}]});
  }
- return {patterns,supports,unresolved};
+ return {words:new Uint32Array(words),anchors:new Float32Array(anchors),count:words.length/4};
 }

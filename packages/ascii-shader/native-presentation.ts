@@ -28,16 +28,6 @@ interface PlacedInk {
  readonly ink:GlyphInk;readonly group:string;readonly x:number;readonly y:number;
  readonly left:number;readonly top:number;readonly right:number;readonly bottom:number;
 }
-function displacement(before:NativeSupport,after:NativeSupport):readonly [number,number]|undefined{
- if(before.configuration!==after.configuration||JSON.stringify(before.owners)!==JSON.stringify(after.owners)||before.points.size!==after.points.size||!before.points.size)return;
- let delta:readonly [number,number]|undefined;
- for(const [id,a]of before.points){
-  const b=after.points.get(id);if(!b)return;const dx=b[0]-a[0],dy=b[1]-a[1];
-  if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
-  if(!delta)delta=[dx,dy];else if(Math.abs(dx-delta[0])>.0001||Math.abs(dy-delta[1])>.0001)return;
- }
- return delta;
-}
 function combineSupport(ids:readonly string[],supports:ReadonlyMap<string,NativeSupport>):NativeSupport{
  const points=new Map<string,readonly [number,number]>(),configuration:string[]=[],owners=new Map<string,NativeSupport['owners'][number]>();
  for(const id of ids){
@@ -77,26 +67,7 @@ export class NativePresentation {
   }
  }
  reset():void{this.groups.clear();this.active.clear();this.extent=undefined;}
- /** Visibility loss is not source retirement. Keep offscreen correspondence
-  * until the source lifetime/revision actually ends. */
- retire(isLive:(owner:NativeSupport['owners'][number])=>boolean):void{
-  for(const [key,group]of this.groups)if(group.support.owners.some(owner=>!isLive(owner))){this.groups.delete(key);this.active.delete(key);}
- }
- /** No camera-only transport shortcut: all declared source supports, including
-  * deforming middles and coupled paper, must share one verified displacement. */
  private extent:readonly [number,number]|undefined;
- canRetain(supports:ReadonlyMap<string,NativeSupport>,width:number,height:number):boolean{
-  if(this.extent?.[0]!==width||this.extent?.[1]!==height)return false;
-  const visible=[...this.active].map(key=>this.groups.get(key)!);
-  // A source-visible paper constraint belongs to THIS posed source snapshot.
-  // Reuse the glyph construction when valid, but obtain current constraints
-  // rather than transporting a closure over an old foreground/depth field.
-  if(visible.some(group=>group.paper.some(paper=>paper.visibleAt)))return false;
-  const expected=new Set(visible.flatMap(group=>group.admissions));
-  return expected.size===supports.size&&[...supports.keys()].every(key=>expected.has(key))&&visible.length>0&&visible.every(group=>{
-   try{return displacement(group.support,combineSupport(group.admissions,supports))!==undefined;}catch{return false;}
-  });
- }
  present(page:NativeFrame,supports:ReadonlyMap<string,NativeSupport>,serial:number,engineFrame:number,mode:PresentationMode):PresentedNativeFrame{
   // A new native matrix is a new coordinate space, not a translation of
   // the previous one. Its admitted page must seed the retained drawings.
@@ -156,7 +127,7 @@ export class NativePresentation {
    const admissions=indices.map(index=>groups[index]!.id).sort(),key=admissions.join('\n');
    const occurrences=[...new Set(indices.flatMap(index=>groups[index]!.occurrences))].sort((a,b)=>occurrenceIndex.get(a)!-occurrenceIndex.get(b)!);
    const current=combineSupport(admissions,supports),previous=this.groups.get(key);
-   const delta=previous&&previous.occurrences.length===occurrences.length&&previous.occurrences.every((id,i)=>id===occurrences[i])?displacement(previous.support,current):undefined;
+   const delta=undefined as readonly [number,number]|undefined;
    const members=occurrences.map(id=>occurrenceIndex.get(id)!);
    const retained=previous&&delta!==undefined;
    if(!retained&&page.serial!==serial)throw Error('Changed source support requires a newly admitted native keyframe');

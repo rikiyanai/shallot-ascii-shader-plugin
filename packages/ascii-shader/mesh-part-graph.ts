@@ -1,4 +1,5 @@
 import {weldSourceVertices,SOURCE_WELD_TOLERANCE} from './source-complex.ts';
+import {SOURCE_GEOMETRY_ROLES,validateSourceConstruction,type SourceConstruction,type RigidSourceFeatures,type SourcePathFeature} from './source-construction.ts';
 
 type Point=readonly [number,number,number];
 /** Part label word, the same layout on a section, a band and a chain:
@@ -21,7 +22,6 @@ export const PART_LIMB_ELONGATION=2;
 /** A free end within this share of the source's Y extent above its lowest
  * point stands on the support plane (root flares do not end at one height). */
 export const PART_ROOT_PLANE=.02;
-export const partChain=(labels:number):number=>(labels>>>PART_CHAIN_SHIFT)-1;
 export interface PartChain {
  readonly id:number;readonly sections:readonly number[];readonly bands:readonly number[];
  /** LIMB plus the end bits of its sections. */
@@ -42,6 +42,14 @@ export interface PartSection {
  readonly inside?:number;
  /** Part label word (PART_LIMB | PART_ROOT | PART_CAP | chain). */
  readonly labels?:number;
+ /** BOUNDARY-LINE JOIN ALIASES (perf-impl-187 boundaryLineJoins): each
+  * original sample a section sample absorbed from a coincident boundary edge
+  * of another component, with ITS OWN carrying edge (a<b), its own declared
+  * fraction t from a, and that boundary edge's one face. `sample` indexes this
+  * section's samples. Absent when nothing was joined. Consumers attach the
+  * alias edge to the shared sample; they never copy the representative's
+  * fraction onto it. */
+ readonly aliases?:readonly {readonly sample:number;readonly a:number;readonly b:number;readonly t:number;readonly face:number}[];
 }
 export interface PartBand {
  readonly id:number;readonly lower:readonly number[];readonly upper:readonly number[];
@@ -49,11 +57,31 @@ export interface PartBand {
  /** Part label word (PART_LIMB | PART_FORK | PART_ROOT | PART_CAP | chain). */
  readonly labels?:number;
 }
+/** FREE-END CAP REGION: the source surface beyond a section on a side with
+ * no band (the first or last station: no slab lies beyond it). Its faces are
+ * the section's own faces (they straddle its level) plus every face wholly on
+ * that side reached from them by shared original edges. A region together with
+ * the bands, never a band: bands stay the slabs between stations. */
+export interface PartCap {
+ readonly id:number;readonly section:number;readonly side:-1|1;
+ /** Sorted ascending. */
+ readonly faces:readonly number[];
+}
 export interface MeshPartGraph {
  readonly axis:Point;readonly origin:Point;
  readonly sections:readonly PartSection[];readonly bands:readonly PartBand[];
  readonly levels:readonly number[];readonly vertexRepresentatives:Uint32Array;
  readonly chains?:readonly PartChain[];
+ /** Free-end cap regions (PartCap); with the bands they are the source
+  * regions a fill beside a section can lie on. */
+ readonly caps?:readonly PartCap[];
+ /** The height function the sections are level sets of: per source vertex,
+  * dot(rest position - origin, axis) (valid on every referenced vertex; a
+  * triangle reads it at its corners' representatives). On one triangle the
+  * sections cut where the linear interpolation of its corner heights meets
+  * a level; a band holds the slab [lower level, upper level) of its faces,
+  * an upper cap [level, +inf), a lower cap (-inf, level). */
+ readonly heights?:Float64Array;
 }
 const dot=(a:readonly number[],b:readonly number[])=>a[0]!*b[0]!+a[1]!*b[1]!+a[2]!*b[2]!;
 const sub=(a:Point,b:Point):Point=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
@@ -88,18 +116,18 @@ function spanIndex(low:Float64Array,high:Float64Array):()=>((lo:number,hi:number
  };
 }
 
-
-
-
+/** perf-impl-187: two boundary edges are one line when their unit directions
+ * agree within this sine (float32-authored sheets that meet along a shared
+ * corner line), plus twice the positional tolerance over the shorter edge. */
 export const PART_BOUNDARY_LINE_SINE=1e-4;
-
-
-
-
-
-
-
-
+/** perf-impl-187 boundary-line joins at one level (see the station loop).
+ * Candidates are samples on a welded boundary edge (exactly one face). Two
+ * candidates join when their face components differ, their positions agree
+ * within `tolerance` (the weld tolerance scaled to float32 source precision),
+ * and their edges are parallel within PART_BOUNDARY_LINE_SINE. Only a mutual,
+ * unique partnership joins; any sample with two or more partners keeps its
+ * own end (three sheets on one line are ambiguous, never guessed). Returns an
+ * alias per sample (the lower id of a joined pair, else itself). */
 function* boundaryLineJoins(samples:readonly PartSample[],triangles:readonly (readonly number[])[],edges:ReadonlyMap<string,{readonly faces:readonly number[]}>,faceRoot:(f:number)=>number,point:(v:number)=>Point,tolerance:number):Generator<void,Uint32Array>{
  const alias=Uint32Array.from({length:samples.length},(_,i)=>i);
  const candidates:{id:number;q:Point;d:Point;n:number;component:number}[]=[];
@@ -190,7 +218,7 @@ export function* meshPartWork(mesh:PartMesh,sourceWeld?:Uint32Array):Generator<v
  const representatives=Uint32Array.from({length:vertexCount},(_,i)=>root(i)),height=new Float64Array(vertexCount);
  let low=Infinity,high=-Infinity;for(const v of used){height[v]=dot(sub(point(v),origin),axis);low=Math.min(low,height[v]!);high=Math.max(high,height[v]!);yield;}
  const epsilon=Math.max(1,Math.abs(low),Math.abs(high))*Number.EPSILON*64;
-
+ // perf-impl-187: boundary-line join tolerance. Sources are float32; two
  // samples on one authored line agree to a few float32 ulps of the coordinate
  // magnitude, never coarser than the vertex weld's own tolerance.
  let magnitude=1;for(const v of used)for(let k=0;k<3;k++)magnitude=Math.max(magnitude,Math.abs(p[v*3+k]!));
@@ -235,7 +263,7 @@ export function* meshPartWork(mesh:PartMesh,sourceWeld?:Uint32Array):Generator<v
     if(hits.length===2&&hits[0]!==hits[1])segments.push([hits[0]!,hits[1]!,f]);
    }yield;
   }
-
+  // perf-impl-187 BOUNDARY-LINE JOINS. Separately meshed sheets that meet
   // along a shared line with non-matching vertices (a T-junction: the d8fc
   // building's 135 flat panels) have no common vertex, so the weld above
   // cannot join them and every section stopped at each panel's free edge.
@@ -247,6 +275,7 @@ export function* meshPartWork(mesh:PartMesh,sourceWeld?:Uint32Array):Generator<v
   // than one such partner joins none, interior edges never join.
   const alias=yield* boundaryLineJoins(samples,triangles,edges,faceRoot,point,lineTolerance);
   for(const segment of segments){segment[0]=alias[segment[0]]!;segment[1]=alias[segment[1]]!;}
+  const absorbed=new Map<number,number[]>();for(let id=0;id<alias.length;id++)if(alias[id]!==id){const list=absorbed.get(alias[id]!);if(list)list.push(id);else absorbed.set(alias[id]!,[id]);}
   for(let id=segments.length-1;id>=0;id--)if(segments[id]![0]===segments[id]![1])segments.splice(id,1);
   for(const [id,segment]of segments.entries())for(const hit of segment.slice(0,2)){const list=incidence.get(hit)??[];list.push(id);incidence.set(hit,list);}
   const seen=new Set<number>(),current:PartSection[]=[];
@@ -259,7 +288,8 @@ export function* meshPartWork(mesh:PartMesh,sourceWeld?:Uint32Array):Generator<v
    else order.push(...vertices);
    const local=new Map(order.map((v,i)=>[v,i])),lineage=[...new Set(members.map(i=>segments[i]![2]))].sort((a,b)=>a-b),center=[0,0,0];let total=0;
    for(const i of members){const s=segments[i]!,a=partPoint(mesh,samples[s[0]]!),b=partPoint(mesh,samples[s[1]]!),w=length(sub(a,b));total+=w;for(let k=0;k<3;k++)center[k]!+=(a[k]!+b[k]!)*w/2;}
-   const section:PartSection={id:sections.length,component:faceRoot(lineage[0]!),level,samples:order.map(v=>samples[v]!),segments:members.map(i=>{const s=segments[i]!;return [local.get(s[0])!,local.get(s[1])!,s[2]] as const;}),faces:lineage,closed,center:center.map(v=>v/(total||1)) as unknown as Point};
+   const aliases=order.flatMap((v,i)=>(absorbed.get(v)??[]).map(id=>{const sample=samples[id]!;return {sample:i,a:sample.a,b:sample.b,t:sample.t,face:edges.get(`${sample.a}/${sample.b}`)?.faces[0]??-1};}));
+   const section:PartSection={id:sections.length,component:faceRoot(lineage[0]!),level,samples:order.map(v=>samples[v]!),segments:members.map(i=>{const s=segments[i]!;return [local.get(s[0])!,local.get(s[1])!,s[2]] as const;}),faces:lineage,closed,center:center.map(v=>v/(total||1)) as unknown as Point,...(aliases.length?{aliases}:{})};
    sections.push(section);sectionStation.push(station);current.push(section);yield;
   }
   // Preserve annular/through-hole boundaries. Nesting classifies sections,
@@ -352,18 +382,267 @@ export function* meshPartWork(mesh:PartMesh,sourceWeld?:Uint32Array):Generator<v
   if(owner>=0)(chains[owner]!.bands as number[]).push(band.id);
   bands[band.id]={...band,labels:((degree(band)>=3?PART_FORK:0)|(owner>=0?chainWord(owner):0)|bandEnds[band.id]!)>>>0};
  }
- return {axis,origin,sections,bands,levels,vertexRepresentatives:representatives,chains};
+ // Free-end cap regions: a section side with no band (no slab beyond it).
+ const caps:PartCap[]=[];
+ for(const section of sections){
+  for(const [side,list]of [[-1,below[section.id]!],[1,above[section.id]!]] as const){
+   if(list.length)continue;
+   const seen=new Set(section.faces),pending=[...section.faces];
+   while(pending.length){
+    const face=pending.pop()!;
+    for(const next of neighbors[face]!)if(!seen.has(next)&&(side<0?faceHigh[next]!<=section.level:faceLow[next]!>=section.level)){seen.add(next);pending.push(next);}
+    yield;
+   }
+   caps.push({id:caps.length,section:section.id,side,faces:[...seen].sort((a,b)=>a-b)});
+  }
+ }
+ return {axis,origin,sections,bands,levels,vertexRepresentatives:representatives,chains,caps,heights:height};
 }
 
-/** Static source work cooperates with the host. It never holds a render tick
- * until a whole complex statue is compiled, and never substitutes a new pose.
- * Callers own the geometry-revision cache and expose the result only when the
- * complete graph is ready. This is not a second frame publisher or registry. */
-export async function compileMeshParts(mesh:PartMesh,signal?:AbortSignal):Promise<MeshPartGraph>{
- const work=meshPartWork(mesh);
- for(;;){const until=performance.now()+4;let operations=0;
-  if(signal?.aborted)throw Error('Source part compilation retired');
-  do{const next=work.next();if(next.done)return next.value;operations++;}while(operations<4096&&performance.now()<until);
-  await new Promise<void>(resolve=>setTimeout(resolve,0));
+/** A2 residency: each engine mesh's part graph compiled ONCE per `sourceGeometry` (its rest
+ * positions and indices) in a worker (this module), then read every frame through the
+ * native field: `heights` is the per-corner height table the corner replay interpolates into the
+ * face field; `labels` holds, from word PART_SOURCES on, two words per source face (its band's
+ * word, a cap face its section's word | PART_CAP; its smooth patch), word k the first of source k. The
+ * field's domain for source k is PART_DOMAIN | k. Heightfields and liquids get the edge network only. One table
+ * per device. */
+export const PART_SOURCES=4096,PART_DOMAIN=0x10000000;
+type Geometry={readonly positions:Float32Array;readonly indices:Uint32Array;readonly surface?:string;readonly construction?:SourceConstruction};
+/** The worker's compile of one source, its label block: [faces F, 0, 0, A6 class (1 round)], per face
+ * [part word, smooth patch] (2F); then the feature network: J junctions, per face corner its junction + 1 (3F, when J > 0), per
+ * junction [paths, then up to 6 path ends as junction + 1, 0] (8J); and the per-corner heights.
+ * A smooth patch is the faces joined across welded edges whose dihedral turn is under 40 degrees;
+ * D10 draws a crease only between two patches (a facet edge inside one patch is no crease). */
+/** Compile affine coordinates once. Four original native vertex results carry each rigid
+ * feature through perspective, instancing and the exact wheel/part pose on the GPU. */
+function rigidFeaturePaths(features:RigidSourceFeatures|undefined){
+ const paths=(features?.paths??[]).map(path=>({...path,paper:false}));
+ for(const opening of features?.openings??[]){
+  const points=[...opening.points];if(points[0]!.some((n,k)=>n!==points.at(-1)![k]))points.push(points[0]!);
+  paths.push({id:'\u0000opening\u0000'+opening.id,points,rank:4,paper:true});
+ }
+ return paths;
+}
+export function rigidFeatureWords(positions:Float32Array,indices:Uint32Array,features:RigidSourceFeatures|undefined,rep:Uint32Array,junctions:number[],index:Map<number,number>,ends:number[]):Uint32Array{
+ if(!features||(!features.paths.length&&!features.tone?.length&&!features.openings?.length))return Uint32Array.of(0);
+ const at=(v:number)=>[positions[3*v]!,positions[3*v+1]!,positions[3*v+2]!];
+ const sub=(a:number[],b:number[])=>a.map((x,k)=>x-b[k]!);
+ const cross=(a:number[],b:number[])=>[a[1]!*b[2]!-a[2]!*b[1]!,a[2]!*b[0]!-a[0]!*b[2]!,a[0]!*b[1]!-a[1]!*b[0]!];
+ const scalar=(a:number[],b:number[])=>a.reduce((s,x,k)=>s+x*b[k]!,0);
+ const pool=[...new Set(Array.from(indices,v=>rep[v]!))];
+ const pick=(score:(v:number)=>number)=>pool.reduce((best,v)=>score(v)>score(best)?v:best,pool[0]!);
+ const a=pool[0]!,origin=at(a),b=pick(v=>scalar(sub(at(v),origin),sub(at(v),origin))),u=sub(at(b),origin);
+ const c=pick(v=>{const n=cross(u,sub(at(v),origin));return scalar(n,n);}),v=sub(at(c),origin),normal=cross(u,v);
+ const d=pick(v=>Math.abs(scalar(normal,sub(at(v),origin)))),w=sub(at(d),origin),det=scalar(u,cross(v,w));
+ const scale=Math.sqrt(scalar(u,u));if(!Number.isFinite(scale)||scale===0||scalar(normal,normal)<scale**4*1e-12)throw Error('Rigid features require non-collinear original supports');
+ const planar=Math.abs(det)<scale**3*1e-8,refs=[a,b,c,planar?a:d].map(vertex=>{
+  let j=index.get(vertex);if(j===undefined){j=junctions.length;index.set(vertex,j);junctions.push(vertex);ends.push(...Array(8).fill(0));}return j+1;
+ });
+ const data:number[]=[];
+ const sites=[...rigidFeaturePaths(features).flatMap(path=>path.points.map((point,k)=>({point,rank:k===0?-path.rank:path.rank}))),...(features.tone??[]).map(site=>({point:site.point,rank:site.level}))];
+ for(const {point,rank}of sites){
+  const p=sub([...point],origin);let x:number,y:number,z=0;
+  if(planar){
+   if(Math.abs(scalar(normal,p))>Math.sqrt(scalar(normal,normal))*scale*1e-5)throw Error('Rigid feature leaves its planar source');
+   const uu=scalar(u,u),uv=scalar(u,v),vv=scalar(v,v),pu=scalar(p,u),pv=scalar(p,v),div=uu*vv-uv*uv;x=(pu*vv-pv*uv)/div;y=(pv*uu-pu*uv)/div;
+  }else{x=scalar(p,cross(v,w))/det;y=scalar(u,cross(p,w))/det;z=scalar(u,cross(v,p))/det;}
+  data.push(x,y,z,rank);
+ }
+ const words=new Uint32Array(5+data.length);words[0]=data.length/4;words.set(refs,1);new Float32Array(words.buffer,20).set(data);return words;
+}
+/** Compile uninterrupted source courses through explicitly shared ports.
+ * A two-way join of equal-role/equal-rank paths is one construction, so a
+ * source tile boundary cannot restart its native run. Branches and declared
+ * role/rank changes keep their own courses. Every original site is retained,
+ * including both addresses at a joint whose native deformation may differ. */
+export function sourcePathCourses(paths:readonly SourcePathFeature[]):readonly SourcePathFeature[]{
+ const ports=new Map<number,{path:SourcePathFeature;end:0|1}[]>();
+ for(const path of paths)for(const end of [0,1] as const){const entries=ports.get(path.ports[end])??[];entries.push({path,end});ports.set(path.ports[end],entries);}
+ const used=new Set<number>(),courses:SourcePathFeature[]=[];
+ const next=(path:SourcePathFeature,end:0|1)=>{
+  const entries=ports.get(path.ports[end]);if(entries?.length!==2)return;
+  const other=entries.find(entry=>entry.path!==path);if(!other||used.has(other.path.id)||other.path.rank!==path.rank||(other.path.geometryRole??'shoulder')!==(path.geometryRole??'shoulder'))return;
+  return other;
+ };
+ for(const seed of paths){
+  if(used.has(seed.id))continue;used.add(seed.id);const chain=[{path:seed,reverse:false}];
+  for(;;){const first=chain[0]!,entry=next(first.path,first.reverse?1:0);if(!entry)break;used.add(entry.path.id);chain.unshift({path:entry.path,reverse:entry.end===0});}
+  for(;;){const last=chain.at(-1)!,entry=next(last.path,last.reverse?0:1);if(!entry)break;used.add(entry.path.id);chain.push({path:entry.path,reverse:entry.end===1});}
+  const first=chain[0]!,last=chain.at(-1)!;
+  courses.push({...seed,id:Math.min(...chain.map(entry=>entry.path.id)),sites:chain.flatMap(({path,reverse})=>reverse?[...path.sites].reverse():path.sites),
+   ports:[first.path.ports[first.reverse?1:0],last.path.ports[last.reverse?0:1]],faces:chain.flatMap(entry=>entry.path.faces??[])});
+ }
+ return courses;
+}
+/** Original vertex/face addresses retain the native material deformation.
+ * A face site is the barycentric combination of its three native clips. */
+export function sourcePathWords(indices:Uint32Array,construction:SourceConstruction|undefined,junctions:number[],index:Map<number,number>,ends:number[]):Uint32Array{
+ const paths=sourcePathCourses(construction?.paths??[]);if(!paths.length)return Uint32Array.of(0);
+ const joint=(v:number)=>{let j=index.get(v);if(j===undefined){j=junctions.length;index.set(v,j);junctions.push(v);ends.push(...Array(8).fill(0));}return j+1;};
+ const points=paths.flatMap(path=>path.sites.map((site,k)=>({site,rank:(k===0?-1:1)*(path.rank===0?4:2)})));
+ const words=new Uint32Array(1+8*points.length),floats=new Float32Array(words.buffer);words[0]=points.length;
+ points.forEach(({site,rank},i)=>{const at=1+i*8;
+  if(site.kind==='vertex'){const j=joint(site.vertex);words.set([j,j,j],at);floats.set([rank,1,0,0],at+3);}
+  else{words.set([0,1,2].map(k=>joint(indices[3*site.face+k]!)),at);floats.set([rank,...site.barycentric],at+3);}
+ });return words;
+}
+/** Immutable path records keep native IDs, ports and point intervals through
+ * GPU playback; no visible-fragment enumeration defines correspondence. */
+function featureRecords(construction:SourceConstruction|undefined):Uint32Array{
+ const records:number[]=[];let start=0;const ports=new Map<string,number>();
+ const port=(point:readonly number[])=>{const key=point.join(',');let id=ports.get(key);if(id===undefined){id=ports.size;ports.set(key,id);}return id;};
+ const hash=(id:string)=>{let h=2166136261;for(const c of id)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
+ for(const path of rigidFeaturePaths(construction?.rigidFeatures)){records.push(start,path.points.length,hash(path.id),port(path.points[0]!),port(path.points.at(-1)!),SOURCE_GEOMETRY_ROLES.indexOf(path.geometryRole??'shoulder'),+path.paper,0);start+=path.points.length;}
+ const tone=construction?.rigidFeatures?.tone??[],toneStart=start;start+=tone.length;
+ for(const path of sourcePathCourses(construction?.paths??[])){records.push(start,path.sites.length,path.id,path.ports[0],path.ports[1],SOURCE_GEOMETRY_ROLES.indexOf(path.geometryRole??'shoulder'),0,0);start+=path.sites.length;}
+ return Uint32Array.of(records.length/8,...records,tone.length,...tone.flatMap((site,i)=>[toneStart+i,site.level]));
+}
+export function partFaceWords(positions:Float32Array,indices:Uint32Array,surface?:string,construction?:SourceConstruction){
+ if(construction)validateSourceConstruction(construction,indices.length,positions.length/3);
+ // A heightfield or liquid surface has no limbs or caps: only its smooth patches.
+ const graph=surface?undefined:(()=>{const work=meshPartWork({positions,indices});let step=work.next();while(!step.done)step=work.next();return step.value;})();
+ const faces=indices.length/3,rep=graph?.vertexRepresentatives??Uint32Array.from({length:positions.length/3},(_,v)=>v),word=new Uint32Array(2*faces);
+ const normal=new Float64Array(3*faces),root=Uint32Array.from({length:faces},(_,f)=>f),ids=new Map<number,number>(),edge:number[]=[],twin:number[]=[];
+ const find=(f:number):number=>{while(root[f]!==f)f=root[f]=root[root[f]!]!;return f;};
+ for(let f=0;f<faces;f++){
+  const [a,b,c]=[0,1,2].map(k=>indices[3*f+k]!*3),u=[0,1,2].map(i=>positions[b!+i]!-positions[a!+i]!),v=[0,1,2].map(i=>positions[c!+i]!-positions[a!+i]!);
+  const n=[u[1]!*v[2]!-u[2]!*v[1]!,u[2]!*v[0]!-u[0]!*v[2]!,u[0]!*v[1]!-u[1]!*v[0]!],l=Math.hypot(...n)||1;normal.set(n.map(x=>x/l),3*f);
+  for(let k=0;k<3;k++){
+   const p=rep[indices[3*f+k]!]!,q=rep[indices[3*f+(k+1)%3]!]!,key=Math.min(p,q)*2**26+Math.max(p,q);let e=ids.get(key);
+   if(e===undefined){ids.set(key,edge.length);edge.push(f);}
+   else{twin[e]=f; // a degenerate face (a sphere's pole sliver, zero normal) turns no angle: it joins its neighbour
+    const g=edge[e]!,d=normal[3*f]!*normal[3*g]!+normal[3*f+1]!*normal[3*g+1]!+normal[3*f+2]!*normal[3*g+2]!;
+    if(d>.766||!normal[3*f]&&!normal[3*f+1]&&!normal[3*f+2]||!normal[3*g]&&!normal[3*g+1]&&!normal[3*g+2])root[find(f)]=find(g);}
+  }
+ }
+ let patches=0;for(let f=0;f<faces;f++){word[2*f+1]=find(f);if(root[f]===f)patches++;}
+ // An end bit marks a free end's own region only: the lower end of a section that reaches the support plane is the root.
+ for(const band of graph?.bands??[])for(const f of band.faces)word[2*f]=(band.labels??0)&~(PART_ROOT|PART_CAP);
+ for(const cap of graph?.caps??[]){const l=graph!.sections[cap.section]!.labels??0,end=l&PART_ROOT&&cap.side<0?PART_ROOT:PART_CAP;for(const f of cap.faces)word[2*f]=(l&~(PART_ROOT|PART_CAP)|end)>>>0;}
+ // A6 class: a round is one smooth patch, no limb, about as deep as wide and tall at rest (a ball, a head).
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(let k=0;k<positions.length;k++){lo[k%3]=Math.min(lo[k%3]!,positions[k]!);hi[k%3]=Math.max(hi[k%3]!,positions[k]!);}
+ const size=hi.map((h,i)=>h-lo[i]!);
+ const limbed=(graph?.chains??[]).some(c=>c.labels&PART_LIMB),round=!!graph&&patches===1&&!limbed&&Math.min(...size)>=.75*Math.max(...size);
+ // A thin round's outer envelope remains round despite cap seams, spokes or
+ // a hub. Recognize the source's complete radial support, not its name or
+ // one current view. Rectangles and crosses leave empty/short sectors.
+ const thin=size.indexOf(Math.min(...size)),radial=[0,1,2].filter(axis=>axis!==thin),radii=radial.map(axis=>size[axis]!/2);
+ let disc=false;
+ if(radii[0]!>0&&Math.min(...radii)*2>size[thin]!*2&&Math.max(...radii)<1.1*Math.min(...radii)){
+  const radius=(radii[0]!+radii[1]!)/2,sectors=new Float64Array(8);
+  for(let v=0;v<positions.length/3;v++){
+   const x=positions[3*v+radial[0]!]!-(lo[radial[0]!]!+hi[radial[0]!]!)/2,y=positions[3*v+radial[1]!]!-(lo[radial[1]!]!+hi[radial[1]!]!)/2;
+   const sector=Math.min(7,Math.floor((Math.atan2(y,x)+Math.PI)*4/Math.PI));sectors[sector]=Math.max(sectors[sector]!,Math.hypot(x,y));
+  }
+  disc=[...sectors].every(r=>r>=.85*radius&&r<=1.15*radius);
+ }
+ // A2 plane regions with shared edges (agreed design, Selection): the FEATURE NETWORK. A feature edge is a welded edge between two
+ // smooth patches, or of one face only (a border). A junction is a vertex where feature edges meet and turn (not the middle of a
+ // straight edge); a path joins two junctions along feature edges that run straight (each turn under 10 degrees).
+ const owned=new Uint8Array(faces);for(const path of construction?.paths??[])for(const [first,count]of path.faces??[])owned.fill(1,first,first+count);
+ const near=new Map<number,number[]>(),at=(v:number)=>[0,1,2].map(k=>positions[3*v+k]!);
+ if(graph)for(const [key,e]of ids)if((twin[e]===undefined||find(edge[e]!)!==find(twin[e]!))&&!(owned[edge[e]!]&&(twin[e]===undefined||owned[twin[e]!]))){
+  const p=Math.floor(key/2**26),q=key-p*2**26;if(p===q)continue;
+  for(const [v,o]of [[p,q],[q,p]]){const list=near.get(v!);if(list)list.push(o!);else near.set(v!,[o!]);}
+ }
+ const through=(v:number)=>{
+  const n=near.get(v)!;if(n.length!==2)return false;
+  const [a,b]=n.map(o=>at(o).map((x,k)=>x-at(v)[k]!)),l=Math.hypot(...a!)*Math.hypot(...b!);return l>0&&dot(a!,b!)<-.985*l;
+ };
+ const junctions=[...near.keys()].filter(v=>!through(v)),index=new Map(junctions.map((v,j)=>[v,j])),ends:number[]=[];
+ for(const v of junctions){
+  const out:number[]=[];
+  for(const first of near.get(v)!){
+   let prev=v,cur=first;for(let guard=0;guard<4096&&!index.has(cur);guard++){const next=near.get(cur)?.find(o=>o!==prev);if(next===undefined)break;prev=cur;cur=next;}
+   if(index.has(cur)&&cur!==v&&out.length<6)out.push(index.get(cur)!+1);
+  }
+  ends.push(out.length,...out,...Array(7-out.length).fill(0));
+ }
+ const features=rigidFeatureWords(positions,indices,construction?.rigidFeatures,rep,junctions,index,ends);
+ const attached=sourcePathWords(indices,construction,junctions,index,ends),records=featureRecords(construction);
+ const J=junctions.length<65536?junctions.length:0;
+ // Header: faces, smooth patches, liquid, then bit 0 round and bit 1 limbed (the source has limb chains: fingers, posts).
+ const labels=new Uint32Array(5+word.length+(J?3*faces+8*J:0)+features.length+attached.length+records.length);labels.set([faces,patches,+(surface==='liquid'),+round|+limbed<<1|+disc<<2]);labels.set(word,4);
+ labels[4+2*faces]=J;
+ if(J){for(let c=0;c<3*faces;c++)labels[5+2*faces+c]=(index.get(rep[indices[c]!]!)??-1)+1;labels.set(ends,5+5*faces);}
+ labels.set(features,5+word.length+(J?3*faces+8*J:0));
+ labels.set(attached,5+word.length+(J?3*faces+8*J:0)+features.length);
+ labels.set(records,5+word.length+(J?3*faces+8*J:0)+features.length+attached.length);
+ return {labels,heights:Float32Array.from(indices,v=>graph?.heights?.[rep[v]!]??0),junctions:Uint32Array.from(rep,(r,v)=>J?(index.get(v)??index.get(r)??-1)+1:0)};
+}
+// This module is also its own worker: in a worker scope it compiles each posted source off the frame thread.
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)self.onmessage=({data:{id,positions,indices,surface,construction}}:MessageEvent)=>{
+ const {labels,heights,junctions}=partFaceWords(positions,indices,surface,construction);self.postMessage({id,labels,heights,junctions},{transfer:[labels.buffer,heights.buffer,junctions.buffer]});
+};
+type Source={domain:number;heights:GPUBuffer;corners:number;junctions:GPUBuffer};
+const perDevice=new WeakMap<GPUDevice,PartSources>();
+const NO_FEATURE_SITES=new Float32Array(0);
+export class PartSources {
+ static of(device:GPUDevice):PartSources{let s=perDevice.get(device);if(!s){s=new PartSources(device);perDevice.set(device,s);}return s;}
+ /** Keyed by the rest positions array: a host may wrap the same arrays in a new record each frame. */
+ private readonly sources=new WeakMap<Float32Array,Source|null>();
+ private count=0;private used=PART_SOURCES;private labels:GPUBuffer;
+ private publishedRevision=0;
+ /** Changes whenever a compiled source or authored world-path block becomes usable. */
+ get revision():number{return this.publishedRevision;}
+ private rigid=false;
+ get hasRigidFeatures():boolean{return this.rigid;}
+ private paper=false;
+ get hasProtectedPaper():boolean{return this.paper;}
+ private worker?:Worker;private readonly ready:(()=>void)[]=[];private readonly waiting=new Map<number,(compiled:{labels:Uint32Array;heights:Float32Array;junctions:Uint32Array})=>void>();
+ /** Sources whose compile has not returned: the frame is still being prepared. */
+ get compiling():number{return this.waiting.size;}
+ /** The label table as B4 binds it (bound per frame: the table grows). */
+ binding():GPUBufferBinding{return {buffer:this.labels};}
+ private constructor(private readonly device:GPUDevice){this.labels=this.table(1<<20);}
+ private table(words:number){return this.device.createBuffer({label:'MAIN A2 part labels',size:words*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});}
+ source(geometry:Geometry|undefined):Source|undefined{
+  if(!geometry)return undefined;
+  if(geometry.construction?.rigidFeatures?.openings?.length)this.paper=true;
+  if(geometry.construction?.rigidFeatures?.paths.length||geometry.construction?.rigidFeatures?.tone?.length||geometry.construction?.rigidFeatures?.openings?.length||geometry.construction?.paths?.length)this.rigid=true;
+  if(!this.sources.has(geometry.positions)){this.sources.set(geometry.positions,null);if(this.count+1<PART_SOURCES)this.compile(geometry);}
+  return this.sources.get(geometry.positions)??undefined;
+ }
+ /** Authored world paths: original [x,y,z,rank] points followed by their
+  * immutable [start,end,geometryRole,0] records and bounded tone sites. Returns the number
+  * of complete construction tasks, not discarded point tasks. */
+ private drawn?:Float32Array;private drawnTones?:Float32Array;private drawnRoles?:Uint32Array;private drawnPaths=0;
+ lines(points?:Float32Array,tones?:Float32Array,roles?:Uint32Array):number{
+  points??=NO_FEATURE_SITES;tones??=NO_FEATURE_SITES;
+  if(points!==this.drawn||tones!==this.drawnTones||roles!==this.drawnRoles){
+   const starts:number[]=[];for(let i=0;i<points.length/4;i++)if(points[4*i+3]!<0)starts.push(i);
+   if(roles&&(roles.length!==starts.length||roles.some(role=>role>3)))throw Error('World feature roles must match the original paths');
+   const records=starts.flatMap((start,i)=>[start,starts[i+1]??points.length/4,roles?.[i]??1,0]);
+   const block=new Uint32Array(3+points.length+records.length+tones.length);block[0]=points.length/4;block.set(new Uint32Array(points.buffer,points.byteOffset,points.length),1);
+   block[1+points.length]=starts.length;block.set(records,2+points.length);
+   const toneAt=2+points.length+records.length;block[toneAt]=tones.length/4;block.set(new Uint32Array(tones.buffer,tones.byteOffset,tones.length),toneAt+1);
+   this.drawn=points;this.drawnTones=tones;this.drawnRoles=roles;this.drawnPaths=Math.max(starts.length,tones.length/4);this.append(0,block);this.publishedRevision++;
+  }
+  return this.drawnPaths;
+ }
+ private append(id:number,labels:Uint32Array){
+  if(this.used+labels.length>this.labels.size/4){ // grow
+   const old=this.labels,e=this.device.createCommandEncoder();this.labels=this.table(2**Math.ceil(Math.log2(this.used+labels.length)));
+   e.copyBufferToBuffer(old,0,this.labels,0,old.size);this.device.queue.submit([e.finish()]);old.destroy();
+  }
+  this.device.queue.writeBuffer(this.labels,id*4,Uint32Array.of(this.used));this.device.queue.writeBuffer(this.labels,this.used*4,labels);this.used+=labels.length;
+ }
+ private compile(g:Geometry){
+  this.worker??=Object.assign(new Worker(new URL('./mesh-part-graph.ts',import.meta.url),{type:'module'}),
+   {onmessage:({data}:MessageEvent)=>{
+    const apply=this.waiting.get(data.id);this.waiting.delete(data.id);if(apply)this.ready.push(()=>apply(data));
+    if(!this.waiting.size||this.ready.length>=256)for(const publish of this.ready.splice(0))publish();
+   }});
+  const id=++this.count;
+  this.waiting.set(id,({labels,heights,junctions})=>{
+   this.append(id,labels);
+   const buffer=this.device.createBuffer({label:'MAIN A2 corner heights',size:Math.max(16,heights.byteLength),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+   this.device.queue.writeBuffer(buffer,0,heights);
+   const vertices=this.device.createBuffer({label:'MAIN A2 original vertex junctions',size:Math.max(16,junctions.byteLength),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+   this.device.queue.writeBuffer(vertices,0,junctions);
+   this.sources.set(g.positions,{domain:PART_DOMAIN|id,heights:buffer,corners:g.indices.length,junctions:vertices});this.publishedRevision++;
+  });
+  this.worker.postMessage({id,positions:g.positions.slice(),indices:g.indices.slice(),surface:g.surface,construction:g.construction});
  }
 }

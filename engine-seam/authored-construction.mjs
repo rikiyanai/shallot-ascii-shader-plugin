@@ -2,22 +2,28 @@
  * material classifier, mesh-name test or glyph recipe lives here. */
 import {readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-const LEGACY_CONSTRUCTION_TYPE=`{ readonly schema: "shallot.source-construction.v1"; readonly role: "blade" | "stem" | "head" | "trunk" | "crown" | "solid"; readonly components: readonly { readonly primitive: "box"; readonly center: readonly [number, number, number]; readonly size: readonly [number, number, number]; readonly firstIndex: number; readonly indexCount: number }[] }`;
-const PATH_SITE_TYPE=`({ readonly kind: "vertex"; readonly vertex: number } | { readonly kind: "face"; readonly face: number; readonly barycentric: readonly [number, number, number] })`;
-export const CONSTRUCTION_TYPE=LEGACY_CONSTRUCTION_TYPE.slice(0,-2)+`; readonly paths?: readonly { readonly id: number; readonly sites: readonly ${PATH_SITE_TYPE}[]; readonly ports: readonly [number, number]; readonly rank: number }[]; readonly pathPairs?: readonly { readonly id: number; readonly paths: readonly [number, number]; readonly endPorts: readonly [readonly [number, number], readonly [number, number]]; readonly gap: readonly ${PATH_SITE_TYPE}[] }[] }`;
+export const CONSTRUCTION_TYPE=`{ readonly schema: "shallot.source-construction.v1"; readonly role: "blade" | "stem" | "head" | "trunk" | "crown" | "solid"; readonly components: readonly { readonly primitive: "box"; readonly center: readonly [number, number, number]; readonly size: readonly [number, number, number]; readonly firstIndex: number; readonly indexCount: number }[]; readonly rigidFeatures?: { readonly paths: readonly { readonly id: string; readonly points: readonly (readonly [number,number,number])[]; readonly rank: number; readonly role?: string; readonly references?: readonly number[] }[]; readonly openings?: readonly { readonly id: string; readonly points: readonly (readonly [number,number,number])[] }[]; readonly tone?: readonly { readonly id: string; readonly point: readonly [number,number,number]; readonly level: number }[] }; readonly paths?: readonly { readonly id: number; readonly sites: readonly ({ readonly kind: "vertex"; readonly vertex: number } | { readonly kind: "face"; readonly face: number; readonly barycentric: readonly [number, number, number] })[]; readonly ports: readonly [number, number]; readonly rank: number; readonly faces?: readonly (readonly [number, number])[] }[]; readonly pathPairs?: readonly { readonly id: number; readonly paths: readonly [number, number]; readonly endPorts: readonly [readonly [number, number], readonly [number, number]]; readonly gap: readonly ({ readonly kind: "vertex"; readonly vertex: number } | { readonly kind: "face"; readonly face: number; readonly barycentric: readonly [number, number, number] })[] }[] }`;
 export const ASSEMBLY_TYPE=`{ readonly schema: "shallot.source-assembly.v1"; readonly namespace: string; readonly records: GPUBufferBinding; readonly stride: 24 }`;
 const MARKER='/* MAIN_AUTHORED_CONSTRUCTION_0103 */';
 function once(text,from,to,label){
  if(text.split(from).length!==2)throw Error('MAIN authored construction anchor changed: '+label);
  return text.replace(from,to);
 }
+// Refresh the inline contract even when the registration seam is already
+// installed. The marker owns the runtime insertion, not the schema revision.
+function refreshConstructionTypes(source){
+ const prefix='construction?: ';let cursor=0;
+ while((cursor=source.indexOf(prefix+'{ readonly schema: "shallot.source-construction.v1";',cursor))>=0){
+  const start=cursor+prefix.length;let end=start,depth=0;
+  do{if(source[end]==='{')depth++;else if(source[end]==='}')depth--;end++;}while(depth&&end<source.length);
+  if(depth)throw Error('Unclosed MAIN authored construction type');
+  source=source.slice(0,start)+CONSTRUCTION_TYPE+source.slice(end);cursor=start+CONSTRUCTION_TYPE.length;
+ }
+ return source;
+}
 /** Pure function: fixtures can check the actual engine seam without touching
  * the installed package or initializing an engine/browser/GPU. */
 export function transformAuthoredConstructionEngine({mesh,forward,producer}){
- // Upgrade the existing declared seam too. A setup rerun must not leave a
- // previously installed engine with a narrower box-only contract.
- mesh=mesh.replaceAll(LEGACY_CONSTRUCTION_TYPE,CONSTRUCTION_TYPE);
- forward=forward.replaceAll(LEGACY_CONSTRUCTION_TYPE,CONSTRUCTION_TYPE);
  if(!mesh.includes(MARKER)){
   for(const declaration of ['export interface MeshData {','interface PendingMesh {'])
    mesh=once(mesh,declaration,declaration+'\n    construction?: '+CONSTRUCTION_TYPE+';',declaration);
@@ -51,7 +57,7 @@ export function transformAuthoredConstructionEngine({mesh,forward,producer}){
   forward=once(forward,anchor,anchor+'\n            sourceAssembly: world.resource(producerTables).draws.get(item.draw.name)?.sourceAssembly,','same producer row column');
  }
  if(!mesh.includes('construction: sourceConstructions.get(s.handle)'))throw Error('MAIN authored construction revision publication is absent');
- return {mesh,forward,producer};
+ return {mesh:refreshConstructionTypes(mesh),forward:refreshConstructionTypes(forward),producer};
 }
 export async function applyAuthoredConstruction(engine){
  const paths=['src/core/mesh/mesh.ts','src/standard/rendering/forward.ts','src/standard/rendering/producer-table.ts'];

@@ -68,7 +68,7 @@ export function captureCoreSource(source){
     #withPriors(patch) {
 `);
  // Only descriptor dictionaries are copied; GPU objects/layout identity stay
-
+ // exact. Native and capture both consume this SAME resolved descriptor.
  source+=`\n${CORE_MARK}
 function snapshotRecipeDescriptor(d) {
  const freeze = Object.freeze;
@@ -185,11 +185,4 @@ export async function applyMaterialRecipes(engine){
   const before=await readFile(path,'utf8'),after=transform(before);
   if(after!==before)await writeFile(path,after);
  }
- const path=resolve(engine,'src/engine/runtime/index.ts'),marker='/* SHALLOT_RENDER_RECIPE_EXPORT_0116 */';
- let barrel=await readFile(path,'utf8');
- if(!barrel.includes(marker)){
-  barrel+='\n'+marker+'\nexport {prepareRenderPipelineRecipe} from \'./pipeline-source\';\nexport type {RenderPipelineRecipe,RenderPipelineSourceDescriptor} from \'./pipeline-source\';\n';
-  await writeFile(path,barrel);
- }
 }
-

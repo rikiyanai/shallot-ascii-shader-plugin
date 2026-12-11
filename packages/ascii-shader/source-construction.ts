@@ -8,17 +8,20 @@ export type SourcePartRole=typeof SOURCE_PART_ROLES[number];
 export type SourcePathSite=
  | {readonly kind:'vertex';readonly vertex:number}
  | {readonly kind:'face';readonly face:number;readonly barycentric:readonly [number,number,number]};
+export const SOURCE_GEOMETRY_ROLES=['rim_cap','shoulder','flank','return_base'] as const;
+export type SourceGeometryRole=typeof SOURCE_GEOMETRY_ROLES[number];
 export interface SourcePathFeature {
+ readonly geometryRole?:SourceGeometryRole;
  readonly id:number;
  readonly sites:readonly SourcePathSite[];
  /** Stable start/end ports. Shared port IDs explicitly declare a join. */
  readonly ports:readonly [number,number];
  readonly rank:number;
-
-
-
-
-
+ /** Optional ORIGINAL faces this path's construction owns, as [firstFace,
+  * count] ranges (perf-impl-191). Only these faces' fine mesh edges may be
+  * replaced by the path; every unlisted face keeps its full incumbent. Ranges
+  * of all paths must be disjoint. Absent = the path adds a stroke but replaces
+  * nothing. */
  readonly faces?:readonly (readonly [number,number])[];
 }
 export interface SourcePathPair {
@@ -30,6 +33,13 @@ export interface SourcePathPair {
  /** Source-attached protected gap polygon, closed implicitly. */
  readonly gap:readonly SourcePathSite[];
 }
+/** Explicitly rigid local features. They use the material's native pose, never an ECS guess.
+ * Deforming sources retain vertex/face sites instead of declaring this contract. */
+export interface RigidSourceFeatures {
+ readonly paths:readonly {readonly id:string;readonly points:readonly (readonly [number,number,number])[];readonly rank:number;readonly role?:string;readonly geometryRole?:SourceGeometryRole;readonly references?:readonly number[]}[];
+ readonly openings?:readonly {readonly id:string;readonly points:readonly (readonly [number,number,number])[]}[];
+ readonly tone?:readonly {readonly id:string;readonly point:readonly [number,number,number];readonly level:number}[];
+}
 export interface SourceConstruction {
  readonly schema:typeof SOURCE_CONSTRUCTION_SCHEMA;
  readonly role:SourcePartRole;
@@ -40,20 +50,9 @@ export interface SourceConstruction {
   readonly firstIndex:number;
   readonly indexCount:number;
  }[];
+ readonly rigidFeatures?:RigidSourceFeatures;
  readonly paths?:readonly SourcePathFeature[];
  readonly pathPairs?:readonly SourcePathPair[];
-}
-/** Same-row companion to an existing GPU producer's placements. Row is ONLY
- * an address: records[row*6..] = signed parent X/Y/Z bits, opaque authored
- * family, part ordinal, sibling count. Namespace + the
- * first four words owns parent identity; atomic allocation order never does.
- * The original engine packed-instance row must address this SAME column. */
-export const SOURCE_ASSEMBLY_WORDS=6 as const;
-export interface SourceAssemblyColumn {
- readonly schema:'shallot.source-assembly.v1';
- readonly namespace:string;
- readonly records:GPUBufferBinding;
- readonly stride:24;
 }
 const sourceId=(value:number)=>Number.isSafeInteger(value)&&value>=0&&value<=0xffffffff;
 function validatePathSite(site:SourcePathSite,indexCount:number,vertexCount:number):void{
@@ -77,7 +76,25 @@ export function validateSourceConstruction(value:SourceConstruction,indexCount:n
  }
  // Path annotations may supplement arbitrary source geometry without
  // pretending it is a collection of boxes. Existing box coverage stays exact.
- if((value.components.length>0||!value.paths?.length)&&end!==indexCount)throw Error('Authored construction does not cover original indices');
+ if((value.components.length>0||(!value.paths?.length&&!value.rigidFeatures?.paths.length&&!value.rigidFeatures?.tone?.length&&!value.rigidFeatures?.openings?.length))&&end!==indexCount)throw Error('Authored construction does not cover original indices');
+ if(value.rigidFeatures){
+  const ids=new Set<string>();
+  for(const path of value.rigidFeatures.paths){
+   if(!path.id||ids.has(path.id)||path.points.length<2||!Number.isFinite(path.rank)||path.rank<=0||path.points.some(p=>p.length!==3||!p.every(Number.isFinite)))throw Error('Invalid rigid source feature');
+   if(path.geometryRole!==undefined&&!SOURCE_GEOMETRY_ROLES.includes(path.geometryRole))throw Error('Invalid rigid source geometry role');
+   ids.add(path.id);
+  }
+  const tones=new Set<string>();
+  const openings=new Set<string>();
+  for(const opening of value.rigidFeatures.openings??[]){
+   if(!opening.id||openings.has(opening.id)||opening.points.length<3||new Set(opening.points.map(point=>point.join(','))).size<3||opening.points.some(point=>point.length!==3||!point.every(Number.isFinite)))throw Error('Invalid protected rigid opening');
+   openings.add(opening.id);
+  }
+  for(const site of value.rigidFeatures.tone??[]){
+   if(!site.id||tones.has(site.id)||site.point.length!==3||!site.point.every(Number.isFinite)||!Number.isInteger(site.level)||site.level<0||site.level>4)throw Error('Invalid bounded rigid source tone');
+   tones.add(site.id);
+  }
+ }
  const paths=value.paths??[],pairs=value.pathPairs??[];
  if(paths.length||pairs.length){
   if(!Number.isSafeInteger(vertexCount)||vertexCount!<1||indexCount%3)throw Error('Authored paths require original source extents');
@@ -85,6 +102,7 @@ export function validateSourceConstruction(value:SourceConstruction,indexCount:n
   for(const path of paths){
    if(!sourceId(path.id)||byId.has(path.id)||path.sites.length<2||path.ports.length!==2||!path.ports.every(sourceId)||!Number.isFinite(path.rank)||path.rank<0)
     throw Error('Invalid authored path feature or identity');
+   if(path.geometryRole!==undefined&&!SOURCE_GEOMETRY_ROLES.includes(path.geometryRole))throw Error('Invalid source geometry role');
    for(const site of path.sites)validatePathSite(site,indexCount,vertexCount!);
    for(const range of path.faces??[]){
     if(range.length!==2||!sourceId(range[0])||!Number.isSafeInteger(range[1])||range[1]<=0||range[0]+range[1]>indexCount/3)throw Error('Authored path face range is outside the original source');
@@ -110,12 +128,4 @@ export function validateSourceConstruction(value:SourceConstruction,indexCount:n
    pairIds.add(pair.id);
   }
  }
-}
-/** Load/change-time resolution for compilation. Runtime pose consumers keep
- * these original addresses rather than reattaching to visible fragments. */
-export function sourcePathPoint(site:SourcePathSite,positions:Float32Array,indices:Uint32Array):readonly [number,number,number]{
- const point=(vertex:number)=>[positions[vertex*3]!,positions[vertex*3+1]!,positions[vertex*3+2]!] as const;
- if(site.kind==='vertex')return point(site.vertex);
- const at=site.face*3,a=point(indices[at]!),b=point(indices[at+1]!),c=point(indices[at+2]!),w=site.barycentric;
- return [a[0]*w[0]+b[0]*w[1]+c[0]*w[2],a[1]*w[0]+b[1]*w[1]+c[1]*w[2],a[2]*w[0]+b[2]*w[1]+c[2]*w[2]];
 }

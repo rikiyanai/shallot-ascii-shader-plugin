@@ -142,10 +142,10 @@ export function validateGpuNativeTape(tape: GpuNativeTape): void {
   }
 }
 
-
-
-
-
+/** Explicit export path for a displayed GPU tape.  It is created only when
+ * the operator asks for text; display never maps the tape.  The full payload
+ * copy is acceptable here because export is an explicit, non-frame operation
+ * and the count is used to decode only the committed prefix. */
 export class GpuNativeTapeReadback {
   private readonly countRead: GPUBuffer;
   private readonly wordsRead: GPUBuffer;
@@ -205,7 +205,9 @@ export class GpuNativeTapeReadback {
           const x = words[at + 3]!, row = words[at + 4]!, fontAddress = words[at + 5]!;
           const address = this.font[fontAddress];
           if (!address) throw Error(`GPU native tape export has unknown font address ${fontAddress}`);
-          if (x + address.advance > this.tape.width || row * 17 + 17 > this.tape.height) {
+          // A row whose start lies inside the page is a page row (ceil(height/17)
+          // rows), so a partial bottom row exports; a row at or past it is off-page.
+          if (x + address.advance > this.tape.width || row * 17 >= this.tape.height) {
             throw Error(`GPU native tape export has an out-of-page word at ${x},${row}`);
           }
           result.push({x, row, fontAddress, text: address.text, codepoint: address.codepoint, advance: address.advance, foreground: words[at + 10]!});

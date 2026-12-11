@@ -3,12 +3,27 @@ import type { View } from "./view";
 import type { PresentationTicket } from "./presentation-ticket";
 
 /**
- * Per-canvas presentation tickets for the isolated 0.10.5 engine.
+ * Per-canvas presentation tickets (perf-impl-120, examples managed presentation).
  *
- * A world becomes canvas-managed by its first request. Each canvas then owns
- * its ticket, so separate canvases do not compete for one world ticket. A
- * canvas without a ticket still renders into an engine-owned stand-in target;
- * it is not acquired or presented until its next ticket is consumed.
+ * A world becomes canvas-managed by its first `requestCanvasPresentationTicket`
+ * call; until then BeginFrame keeps the world-level ticket path
+ * (`presentation-ticket.ts`) unchanged, including the game's managed world and
+ * every unmanaged world's automatic acquisition. In a canvas-managed world each
+ * canvas context owns its own ticket, so two canvases never compete for one
+ * world ticket, and stacked/viewport cameras on one canvas share its ticket.
+ *
+ * A canvas without a ticket is neither acquired nor presented (the browser keeps
+ * showing its last presented texture). Its views still render: BeginFrame gives
+ * them `targetlessPresentationTexture`, an engine-owned stand-in with the canvas
+ * configuration and backing size, so cameras, scene data and new GPU jobs keep
+ * running and can later earn a ticket (no no-ticket deadlock).
+ *
+ * Lifetime (perf-impl-124 T2): each cached stand-in remembers its creating
+ * device and world. A call whose `world.gpu.device` differs from the creating
+ * device destroys the old texture and creates the new one from the new device.
+ * Each world registers one `onDispose` callback (guarded, so worlds without it
+ * keep working) that destroys every stand-in that world created exactly once;
+ * a later call on a live world creates a new texture.
  */
 interface CanvasTicketState {
     next: number;
@@ -26,8 +41,10 @@ interface StandInEntry {
 const standIns = new WeakMap<GPUCanvasContext, StandInEntry>();
 const worldStandIns = new WeakMap<object, Set<GPUCanvasContext>>();
 
+/** Worlds without `onDispose` (the CPU fakes) keep working: registration is guarded. */
 type MaybeDisposableWorld = World & { onDispose?: (fn: () => void) => void };
 
+/** Request one acquisition of `context` in the next BeginFrame. */
 export function requestCanvasPresentationTicket(
     world: World,
     context: GPUCanvasContext,
@@ -43,10 +60,12 @@ export function requestCanvasPresentationTicket(
     return ticket;
 }
 
+/** True once the world has asked for per-canvas presentation. */
 export function canvasPresentationManaged(world: World): boolean {
     return canvasStates.has(world);
 }
 
+/** Consume the ticket that authorizes acquiring `context` in this frame. */
 export function takeCanvasPresentationTicket(
     world: World,
     context: GPUCanvasContext,
@@ -58,6 +77,7 @@ export function takeCanvasPresentationTicket(
     return ticket;
 }
 
+/** The engine-owned stand-in target of a canvas that is not acquired this frame. */
 export function targetlessPresentationTexture(world: World, view: View): GPUTexture | undefined {
     const context = view.context;
     const canvas = view.canvas;
@@ -86,6 +106,9 @@ export function targetlessPresentationTexture(world: World, view: View): GPUText
     }
     owned.add(context);
     let entry = standIns.get(context);
+    // perf-impl-126: a NEW world reusing this context takes over its stand-in;
+    // the old world gives it up, so the old world's disposal cannot destroy the
+    // texture the new world is rendering into.
     if (entry && entry.world !== world) {
         worldStandIns.get(entry.world)?.delete(context);
         entry.world = world;

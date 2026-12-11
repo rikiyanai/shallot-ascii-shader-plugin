@@ -6,7 +6,7 @@ type SpatialBounds=[number,number,number,number,number,number];
  * conservative local-space spheres; this helper is the one transform seam
  * shared by those two producers. */
 export const ENGINE_POSED_BOUND_CERTIFICATE='engine-deformed-cull-sphere-v1' as const;
-export type PosedBoundAuthority='native-affine'|'entity-cull-sphere'|'engine-deformed-cull-sphere'|'material-source-cull-sphere';
+export type PosedBoundAuthority='native-affine'|'entity-cull-sphere'|'engine-deformed-cull-sphere'|'material-source-cull-sphere'|'gpu-indexed-voxel-posed-aabb-v1';
 export interface PosedBoundMaterial {readonly vertex?:unknown;readonly mainPosedBounds?:unknown}
 export interface PosedBoundSource {readonly cullBounds?: (row:number,out:Float32Array,nativeSphere?:ArrayLike<number>)=>void}
 export interface PosedBoundInput {

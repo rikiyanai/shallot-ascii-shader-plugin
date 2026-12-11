@@ -54,4 +54,3 @@ export function takePresentationTicket(world: World): PresentationTicket | undef
     current.pending = undefined;
     return ticket;
 }
-

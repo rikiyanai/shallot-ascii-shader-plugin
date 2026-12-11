@@ -1,8 +1,8 @@
-
-
-
-
-
+/** Fullscreen nearest copy of one texture into a render target.
+ * Scene
+ * presentation itself uses it: the primary-field transfer into the engine's
+ * HDR chain, the original-scene (ASCII off) view, the mesh view under the
+ * text, and the nearest-neighbour page scale. No underdrawing remains here. */
 const SHADER=/* wgsl */`
 @group(0) @binding(0) var source:texture_2d<f32>;
 struct V {@builtin(position) position:vec4f,@location(0) uv:vec2f}
@@ -18,7 +18,7 @@ export class TextureBlit {
  private module?:GPUShaderModule;
  private readonly pipelines=new Map<GPUTextureFormat,GPURenderPipeline>();
  constructor(private readonly device:GPUDevice){}
- snapshot(encoder:GPUCommandEncoder,source:GPUTexture,target:GPUTextureView,format:GPUTextureFormat):void{
+ snapshot(encoder:GPUCommandEncoder,source:GPUTexture,target:GPUTextureView,format:GPUTextureFormat,rect?:{x:number;y:number;width:number;height:number}):void{
   let pipeline=this.pipelines.get(format);
   if(!pipeline){
    this.module??=this.device.createShaderModule({label:'MAIN texture blit',code:SHADER});
@@ -26,6 +26,6 @@ export class TextureBlit {
    this.pipelines.set(format,pipeline);
   }
   const group=this.device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:source.createView()}]});
-  const pass=encoder.beginRenderPass({label:'MAIN texture blit',colorAttachments:[{view:target,loadOp:'load',storeOp:'store'}]});pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();
+  const pass=encoder.beginRenderPass({label:'MAIN texture blit',colorAttachments:[{view:target,loadOp:'load',storeOp:'store'}]});pass.setPipeline(pipeline);pass.setBindGroup(0,group);if(rect)pass.setScissorRect(Math.floor(rect.x),Math.floor(rect.y),Math.ceil(rect.x+rect.width)-Math.floor(rect.x),Math.ceil(rect.y+rect.height)-Math.floor(rect.y));pass.draw(3);pass.end();
  }
 }

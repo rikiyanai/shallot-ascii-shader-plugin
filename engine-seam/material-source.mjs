@@ -2,8 +2,31 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 const key='{ kind: "gltf-material"; asset: string; material: number }';
-const cullBoundMarker='MAIN_MATERIAL_CULL_BOUNDS_ABI_20261122';
+const waveBoundMarker='MAIN_WAVE_MATERIAL_POSED_BOUND_20261122';
 function once(text,from,to,label){if(text.split(from).length!==2)throw Error('MAIN material metadata anchor changed: '+label);return text.replace(from,to);}
+
+/** Build-only transform for the preserved materials example; source bytes remain unchanged. */
+export function transformWaveMaterialSource(code,id=''){
+ if(!id.endsWith('/examples/shallot/materials/src/materials.ts')&&!id.endsWith('/materials/src/materials.ts'))return;
+ if(code.includes(waveBoundMarker))return code;
+ const anchor='    defaults: { time: 0 },';
+ const callback=`    /* ${waveBoundMarker}: WaveMaterial displaces only along unit normals by ±rippleAmplitude. */\n`+
+  '    cullBounds: (_row, out, nativeSphere) => {\n'+
+  '        if (!nativeSphere || nativeSphere.length < 4) return;\n'+
+  '        const radius = nativeSphere[3];\n'+
+  '        if (![nativeSphere[0], nativeSphere[1], nativeSphere[2], radius].every(Number.isFinite) || radius < 0) return;\n'+
+  '        out[0] = nativeSphere[0]; out[1] = nativeSphere[1]; out[2] = nativeSphere[2];\n'+
+  '        out[3] = radius + rippleAmplitude;\n'+
+  '    },';
+ return once(code,anchor,anchor+'\n'+callback,'WaveMaterial defaults');
+}
+/** Source anchors must run before Vite lowers TypeScript and shader functions. */
+export function waveMaterialSourceVitePlugin(){
+ return {name:'shallot-wave-material-source',enforce:'pre',transform(code,id){
+  const transformed=transformWaveMaterialSource(code,id);
+  return transformed===undefined?undefined:{code:transformed,map:null};
+ }};
+}
 export async function applySourceMaterialMetadata(engine){
  const relative=['src/core/mesh/mesh.ts','src/extras/gltf/gltf.ts','src/extras/gltf/load.ts','src/standard/rendering/forward.ts','src/standard/rendering/material-type.ts'];
  const original=await Promise.all(relative.map(path=>readFile(resolve(engine,path),'utf8')));let [mesh,gltf,load,forward,materialType]=original;
@@ -62,26 +85,26 @@ export async function applySourceMaterialMetadata(engine){
   mesh=once(mesh,'surface: sourceSurfaces.get(s.handle) }','surface: sourceSurfaces.get(s.handle), semantic: sourceSemantics.get(s.handle) }','source semantic publication');
  }
  if(!forward.includes(semantic))forward=once(forward,source,source+' & '+semantic,'visitor semantic type');
- // A generic material producer may expand the native local sphere after the
- // material row is selected. Publish that optional callback through the
- // actual MaterialType -> MaterialAssets -> MaterialSource chain. This is a
- // public engine seam, not a scene-specific material transform.
- if(!materialType.includes(cullBoundMarker)){
+ // Custom vertex producers may publish a conservative local sphere without
+ // forcing MAIN to scan their vertices. Publish this optional callback through
+ // the actual MaterialType -> MaterialAssets -> MaterialSource chain.
+ if(!materialType.includes(waveBoundMarker)){
+  materialType=once(materialType,' * geometry-changing shaders must cover their expanded geometry here too. */',
+   ' * geometry-changing shaders must cover their expanded geometry here too.\n * '+waveBoundMarker+': custom vertex producers may expand the native local sphere. */','wave material docs');
   materialType=once(materialType,'    cullBounds?(row: number, out: Float32Array): void;',
-   '    cullBounds?(row: number, out: Float32Array, nativeSphere?: ArrayLike<number>): void;','material source ABI');
+   '    cullBounds?(row: number, out: Float32Array, nativeSphere?: ArrayLike<number>): void;','wave source ABI');
   materialType=once(materialType,'    readonly defaults?: d.InferInput<P>;\n',
-   '    readonly defaults?: d.InferInput<P>;\n    readonly cullBounds?: (row: number, out: Float32Array, nativeSphere?: ArrayLike<number>) => void;\n','material type ABI');
+   '    readonly defaults?: d.InferInput<P>;\n    readonly cullBounds?: (row: number, out: Float32Array, nativeSphere?: ArrayLike<number>) => void;\n','wave type ABI');
   materialType=once(materialType,'    private _table: GpuTable<P> | undefined;\n',
-   '    private _table: GpuTable<P> | undefined;\n    /** Published only when this material type owns a deformation bound. */\n    readonly cullBounds?: (row: number, out: Float32Array, nativeSphere?: ArrayLike<number>) => void;\n','material asset ABI');
+   '    private _table: GpuTable<P> | undefined;\n    /** Published only when this material type owns a deformation bound. */\n    readonly cullBounds?: (row: number, out: Float32Array, nativeSphere?: ArrayLike<number>) => void;\n','wave asset ABI');
   materialType=once(materialType,'        this._type = type;\n',
-   '        this._type = type;\n        if (type.cullBounds) this.cullBounds = (row, out, nativeSphere) => type.cullBounds!(row, out, nativeSphere);\n','material asset publication');
-  materialType+='\n/* '+cullBoundMarker+' */\n';
+   '        this._type = type;\n        if (type.cullBounds) this.cullBounds = (row, out, nativeSphere) => type.cullBounds!(row, out, nativeSphere);\n','wave asset publication');
  }
- if(!forward.includes(cullBoundMarker)){
+ if(!forward.includes(waveBoundMarker)){
   const call='            source.cullBounds(materials.material.get(instanceEid), state.materialBounds);';
-  forward=once(forward,'    materialBounds: Float32Array;\n','    materialBounds: Float32Array;\n    nativeMaterialBounds: Float32Array;\n','forward native sphere scratch declaration');
-  forward=once(forward,'        materialBounds: new Float32Array(4),\n','        materialBounds: new Float32Array(4),\n        nativeMaterialBounds: new Float32Array(4),\n','forward native sphere scratch allocation');
-  forward=once(forward,call,'            state.nativeMaterialBounds[0] = bx;\n            state.nativeMaterialBounds[1] = by;\n            state.nativeMaterialBounds[2] = bz;\n            state.nativeMaterialBounds[3] = radius;\n            source.cullBounds(materials.material.get(instanceEid), state.materialBounds, state.nativeMaterialBounds);\n        /* '+cullBoundMarker+' */','forward native sphere');
+  forward=once(forward,'    materialBounds: Float32Array;\n','    materialBounds: Float32Array;\n    nativeMaterialBounds: Float32Array;\n','wave forward input scratch declaration');
+  forward=once(forward,'        materialBounds: new Float32Array(4),\n','        materialBounds: new Float32Array(4),\n        nativeMaterialBounds: new Float32Array(4),\n','wave forward input scratch allocation');
+  forward=once(forward,call,'            state.nativeMaterialBounds[0] = bx;\n            state.nativeMaterialBounds[1] = by;\n            state.nativeMaterialBounds[2] = bz;\n            state.nativeMaterialBounds[3] = radius;\n            source.cullBounds(materials.material.get(instanceEid), state.materialBounds, state.nativeMaterialBounds);\n        /* '+waveBoundMarker+' */','wave forward sphere');
  }
  // The native quantizer already owns each typed mesh's exact decoded box.
  // Publish that small extent once; a ground patch's bounding sphere must not

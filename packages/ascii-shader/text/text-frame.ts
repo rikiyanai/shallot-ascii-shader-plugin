@@ -4,7 +4,7 @@ export const ROW_PITCH = 17 as const;
 export const FONT_PX = 16 as const;
 export const FULL_SPACE = 0x3000 as const;
 export const HALF_SPACE = 0x20 as const;
-
+/** Operator-selectable placement; scene, structure and vocabulary stay shared. */
 export type PresentationMode = 'text' | 'floating';
 
 /** Character flag 16: a glyph the composition visibility decision occluded
@@ -73,7 +73,7 @@ export interface TextFrame {
   /** Explicit replay contract. Preformatted text preserves ordinary spaces;
    * absence retains the existing constrained whitespace behavior. */
   whitespace?:NativeWhitespacePolicy;
-
+  /** Explicit operator-approved glyph extension; never attributed to Saitamaar. */
   font_extensions?: readonly TextFontExtension[];
   /** Current legal candidate page. In positioned_runs this is NOT the final
    * drawing: consumers must use compositionCharacters/displayCharacters. */
@@ -93,12 +93,12 @@ export interface TextFrame {
   export?: { dropped_frames: number; source_revision: string;
     /** Display verdicts of the frame's records (realize-gpu.ts): shown, hidden by the scene, provisional glyphs blocked by laid-out ink. */
     display_verdicts?: { shown: number; scene_hidden: number; provisional_blocked: number; crossing_break?: number } };
-
-
-
-
-
-
+  /** Display honesty.
+   * In motion, intact runs
+   * translate continuously in both axes with their features; no glyph moves
+   * apart from its run; no fragments or overlaps; stationary compositions
+   * (or selected keyframes) are exact text. Retained compositions preserve
+   * their native drawing and declare the shared translation explicitly. */
   presentation?: { kind: 'exact_text' | 'positioned_runs' | 'floating' };
 }
 
@@ -122,7 +122,7 @@ export function validateTextFrame(frame: TextFrame, advances: ReadonlyMap<number
   for (const [cp, x, y, advance, flags, fg, bg] of frame.chars) {
     if (![cp, x, y, advance, flags, fg, bg].every(Number.isSafeInteger) ||
         cp < 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ||
-        y < row || y < 0 || y % ROW_PITCH !== 0 || y + ROW_PITCH > height ||
+        y < row || y < 0 || y % ROW_PITCH !== 0 || y >= height ||
         x < 0 || x + advance > width || advance <= 0 || advances.get(cp) !== advance) {
       throw new Error(`Invalid native text character U+${cp.toString(16)} at ${x},${y}`);
     }
@@ -161,7 +161,7 @@ export function validateTextFrame(frame: TextFrame, advances: ReadonlyMap<number
         let y=-1,end=0,half=0;
         for(const [cp,x,top,advance,flags,fg,bg] of [...group.drawing].sort((a,b)=>a[2]-b[2]||a[1]-b[1])){
           if(![cp,x,top,advance,flags,fg,bg].every(Number.isSafeInteger)||advances.get(cp)!==advance||
-              top<y||top%ROW_PITCH!==0||x<0||top<0||x+advance>width||top+ROW_PITCH>height||(flags&4)!==0)throw new Error('Invalid retained native character');
+              top<y||top%ROW_PITCH!==0||x<0||top<0||x+advance>width||top>=height||(flags&4)!==0)throw new Error('Invalid retained native character');
           if(top===y){const gap=x-end,codes=nativeSpaceCodes(gap,half,false,cp===HALF_SPACE,frame.whitespace);if(!codes)throw new Error(`Retained drawing has an unspellable internal gap: group=${group.id} keyframe=${group.keyframe??frame.frame} transition=${group.transition} top=${top} gap=${gap}px before U+${cp.toString(16)} at x=${x} members=${group.members.length}`);for(const code of codes)half=code===HALF_SPACE?half+1:0;}
           else half=0;
           if(cp===HALF_SPACE){if(++half>2&&frame.whitespace!=='preformatted')throw new Error('Retained drawing violates half-space grammar');}else half=0;

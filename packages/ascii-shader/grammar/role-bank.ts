@@ -261,6 +261,9 @@ export function compilePendantConstruction():CompiledNativeTable {
 }
 export const PENDANT_GLYPHS=[...new Set(PENDANT_SIZES.flatMap(s=>[...'|'+s.shade+s.under+(s.bulb??'')].filter(ch=>ch.trim())))];
 
+const ROUND_TONE=['.:',':.:;:','.:;:;:',':;:;:;'];
+export const ROUND_FLANKS={left:[',.´','／','/',"i'",",'",'l',",'","',","',",'､','＼','ゝ、'],right:['丶、','＼','ヽ','l',"',",'!',"',",",'",",'",'/','／',',.´']} as const;
+export const roundFlankBin=(s:number,upright:boolean,upper:boolean)=>s>24?0:s>11?1:s>5?2:s>1.5?(upright?3:4):s>=-1.5?(upright?5:upper?6:7):s>=-5?8:s>=-11?9:s>=-24?10:11;
 export function compileSphereEnvelopes():CompiledNativeTable {
   const library=[...ROLE_ENTRIES,...roundSupplement.entries as RoleEntry[]];
   const entry=(id:string)=>library.find(e=>e.id===id&&e.role==='whole_circle'&&e.source.src.startsWith('lib:shapes#'));
@@ -302,18 +305,31 @@ export function compileSphereEnvelopes():CompiledNativeTable {
     return runs;
   };
   // Exact AAHub source rows at their original row pens (2/3/4/8 rows).
-  for(const [id,tone] of [['sh-lib66-circle-2row',[]],['sh-lib60-circle-3row',[]],['sh-lib64-circle-4row',[]],['sh-lib57-circle-8row-whole',AA57_TONE]] as const){
+  for(const [id,tone] of [['sh-lib66-circle-2row',[]],['sh-lib60-circle-3row',[]],['sh-lib64-circle-4row',[]]] as const){
     const e=entry(id);if(!e)throw Error(`Missing retained AAHub envelope ${id}`);
     const rows=e.native.rows.map(nativeRoleText),origin=Math.min(...e.native.row_pen_x);
     finish(rows.length,id,`unicode-glyph-morphology-explorer/assets/glyphs/roles/role_lookup.v1.json#${id}`,
       rows.map((text,r)=>runsOf(text,55+e.native.row_pen_x[r]!-origin)),tone);
   }
-  // aa57-family sizes: every row centered on one axis by its ink extent.
-  for(const [n,spec] of Object.entries(SPHERE_ENVELOPE_ROWS)){
-    const rows=Number(n),axis=55+90;
-    finish(rows,`sh-lib57-envelope-${rows}row`,`role_lookup.v1.json#sh-lib57-circle-8row-whole (construction-preserving ${rows}-row envelope)`,
-      spec.rows.map(text=>{const runs=runsOf(text,0),lo=runs[0]!.x,hi=runs.at(-1)!.x+advance(runs.at(-1)!.text);
-        return runs.map(run=>({...run,x:run.x+axis-(lo+hi)/2}));}),spec.tone);
+  // 5-30 rows (aa[57] and its row reductions/extensions stacked `l` in consecutive rows):
+  // 【円形・球】 aa[55] (11 rows) / aa[54] (14 rows) large rounds read from their turns. The
+  // cap and return words widen by whole units; each flank row takes the aa[55] flank glyph for the
+  // side's px per row there (left ,.´ ／ / ,' l ', ､ ＼ ゝ、, right mirrored), centred on the circle; an
+  // upright never in two consecutive rows (the row between leans toward the turn).
+  const ink=(t:string)=>{let pen=0,sum=0,n=0;for(const ch of t){const g=font.get(ch);for(const [x] of g?.points??[]){sum+=pen+x+.5;n++;}pen+=advance(ch);}return n?sum/n:advance(t)/2;};
+  const flank=(s:number,upright:boolean,upper:boolean,side:readonly string[])=>side[roundFlankBin(s,upright,upper)]!;
+  for(let rows=5;rows<=30;rows++){
+    const r=rows*17/2,half=(y:number)=>Math.sqrt(Math.max(0,r*r-y*y)),structural:{text:string;x:number}[][]=[];let upright=-9;
+    for(let row=0;row<rows;row++){
+      const y=(row+.5)*17-r,w=half(y),s=half(y+8.5)-half(y-8.5),axis=55+r;
+      if(row===0||row===rows-1){const [a,unit,b]=row?['｀ ｰ-　','＿','　-‐ ´']:[',.　-','─','-　、'],n=Math.max(1,Math.round((2*half(row?y-8.5:y+8.5)-advance(a+b))/advance(unit)));
+        const t=a+unit.repeat(n)+b;structural.push(runsOf(t,axis-advance(t)/2));continue;}
+      const up=Math.abs(s)<=1.5&&row-upright>1;if(up)upright=row;
+      const left=flank(s,up,y<0,ROUND_FLANKS.left),right=flank(s,up,y<0,ROUND_FLANKS.right);
+      structural.push([{text:left,x:axis-w-ink(left)},{text:right,x:axis+w-ink(right)}]);
+    }
+    const first=Math.ceil(rows*.45),tone=Array.from({length:Math.max(0,rows-1-first)},(_,i)=>[first+i,ROUND_TONE[Math.min(i,3)]!,i?5:11] as const);
+    finish(rows,`sh-lib55-envelope-${rows}row`,`shapes aa[55]/aa[54] (【円形・球】) round, ${rows} rows`,structural,tone);
   }
   samples.sort((a,b)=>a.radius-b.radius);
   const radii=samples.map(s=>s.radius);
