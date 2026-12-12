@@ -1573,8 +1573,11 @@ export class Articulation {
      // whole ink. The tape carries no source provenance.
      read:async()=>{
       const n=Math.min(glyphCount!,capacity),copy=device.createBuffer({size:Math.max(32,n*GPU_NATIVE_WORD_BYTES),usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=device.createCommandEncoder();
-      e.copyBufferToBuffer(tapeWords,0,copy,0,copy.size);device.queue.submit([e.finish()]);await copy.mapAsync(GPUMapMode.READ);
-      const w=new Uint32Array(copy.getMappedRange().slice(0)),S=GPU_NATIVE_WORD_STRIDE;copy.destroy();
+      const S=GPU_NATIVE_WORD_STRIDE;let w:Uint32Array;
+      try{
+       e.copyBufferToBuffer(tapeWords,0,copy,0,copy.size);device.queue.submit([e.finish()]);await copy.mapAsync(GPUMapMode.READ);
+       w=new Uint32Array(copy.getMappedRange().slice(0));
+      }finally{copy.destroy();}
       const occurrences=Array.from({length:n},(_,i)=>{const g=this.glyphs[w[i*S+5]!]!;
        return {id:`b4:${i}`,text:[...g.text][0]!,x:w[i*S+3]!,row:w[i*S+4]!,foreground:w[i*S+10]!,contributions:[{source:'b4',kind:'path' as const,pixels:g.points.map((_,k)=>k)}]};});
       return {groups:[{group:{id:'b4',occurrences,contacts:[],paper:[],requiredSources:[]},support:{configuration:'b4-tape',points:new Map(),owners:[]},owners:[]}]};

@@ -166,16 +166,35 @@ export class AppearanceHash {
  submitted():void{
   for(const read of this.pending.splice(0)){
    this.submittedReads.push(read);
-   read.buffer.mapAsync(GPUMapMode.READ).then(()=>{
+   void this.resolveRead(read);
+  }
+ }
+ private async resolveRead(read:{buffer:GPUBuffer;frame:number;count:number}):Promise<void>{
+  let mapped=false;
+  try{
+    const bytes=read.count*16;
+    await read.buffer.mapAsync(GPUMapMode.READ,0,bytes);
     if(this.disposed)return;
-    const words=new Uint32Array(read.buffer.getMappedRange(),0,read.count*4),bands:string[]=[];
+    mapped=true;
+    const words=new Uint32Array(read.buffer.getMappedRange(0,bytes)),bands:string[]=[];
     for(let i=0;i<read.count;i++)bands.push(Array.from(words.subarray(i*4,i*4+4),word=>word.toString(16)).join('.'));
-    const hash=bands.join('|');read.buffer.unmap();
+    const hash=bands.join('|');
     if(this.watched?.frame===read.frame){this.watched.hash=hash;this.streak=0;}
     else if(this.watched?.hash!==undefined&&read.frame>this.watched.frame)this.streak=hash===this.watched.hash?0:this.streak+1;
     if(!this.latest||read.frame>this.latest.frame)this.latest={frame:read.frame,hash};
-    this.submittedReads=this.submittedReads.filter(item=>item!==read);this.free.push(read.buffer);
-   },()=>{});
+  }catch(error){
+   // A failed optional sample cannot certify stillness. Request a fresh
+   // drawing instead. Mandatory native tape/status failures still propagate.
+   if(!this.disposed&&(!this.latest||this.latest.frame<=read.frame)){
+    this.latest=undefined;this.waitFrom=read.frame-WAIT_FRAMES;
+    console.warn('MAIN appearance sample unavailable',error);
+   }
+  }finally{
+   this.submittedReads=this.submittedReads.filter(item=>item!==read);
+   if(!this.disposed){
+    if(mapped)read.buffer.unmap();
+    this.free.push(read.buffer);
+   }
   }
  }
  dispose():void{this.disposed=true;this.sums.destroy();this.band?.destroy();this.bands?.destroy();for(const buffer of this.free)buffer.destroy();for(const read of [...this.pending,...this.submittedReads])read.buffer.destroy();}

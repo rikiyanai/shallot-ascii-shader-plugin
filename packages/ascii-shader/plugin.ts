@@ -484,7 +484,10 @@ async function publishRetained(state:MainState,job:TargetJob):Promise<void>{
  * cameras, controls and native effects continue to run once. */
 export function mainRenderer(options:{ascii?:boolean;rows?:number}={}):Plugin{
   return {name:'Shallot MAIN',gpu:{features:['indirect-first-instance'],preferredLimits:{maxStorageBuffersPerShaderStage:16},limits:{maxColorAttachmentBytesPerSample:SURFACE_FACE_ATTACHMENT_BYTES}},dependencies:[StandardRenderingPlugin,MeshRenderPlugin],
-    systems:[{name:'MAIN/CellMatrix',group:'draw',first:true,before:[PrepareViewsSystem],update(world){world.resource(stateKey).current?.matrix.apply(world);}},
+    systems:[{name:'MAIN/CellMatrix',group:'draw',first:true,before:[PrepareViewsSystem],update(world){
+      const state=world.resource(stateKey).current;if(!state)return;
+      state.parts.publishReady();state.matrix.apply(world);
+    }},
       // perf-impl-120: views bound and sized, before any canvas acquisition.
       {name:'MAIN/PresentationGate',group:'draw',first:true,after:[PrepareViewsSystem],before:[BeginFrameSystem],update:presentationGate},
       {name:'MAIN/Geometry',group:'draw',after:[MainPassSystem],before:[TonemappingSystem],update:build}],

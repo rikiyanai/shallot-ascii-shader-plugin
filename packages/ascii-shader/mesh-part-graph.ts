@@ -593,6 +593,10 @@ export class PartSources {
  private worker?:Worker;private readonly ready:(()=>void)[]=[];private readonly waiting=new Map<number,(compiled:{labels:Uint32Array;heights:Float32Array;junctions:Uint32Array})=>void>();
  /** Sources whose compile has not returned: the frame is still being prepared. */
  get compiling():number{return this.waiting.size;}
+ /** Publish completed worker output together before cameras capture this
+  * frame. A long-running neighbour must not hide an already compiled mesh. */
+ publishReady():void{if(this.ready.length)for(const publish of this.ready.splice(0))publish();}
+
  /** The label table as B4 binds it (bound per frame: the table grows). */
  binding():GPUBufferBinding{return {buffer:this.labels};}
  private constructor(private readonly device:GPUDevice){this.labels=this.table(1<<20);}
@@ -632,7 +636,7 @@ export class PartSources {
   this.worker??=Object.assign(new Worker(new URL('./mesh-part-graph.ts',import.meta.url),{type:'module'}),
    {onmessage:({data}:MessageEvent)=>{
     const apply=this.waiting.get(data.id);this.waiting.delete(data.id);if(apply)this.ready.push(()=>apply(data));
-    if(!this.waiting.size||this.ready.length>=256)for(const publish of this.ready.splice(0))publish();
+    if(!this.waiting.size||this.ready.length>=256)this.publishReady();
    }});
   const id=++this.count;
   this.waiting.set(id,({labels,heights,junctions})=>{
