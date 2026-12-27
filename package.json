@@ -1,29 +1,33 @@
 {
-  "name": "shallot-ascii-shader-plugin",
-  "version": "0.0.0",
+  "name": "@shallot-ascii/main",
   "private": true,
-  "license": "UNLICENSED",
   "type": "module",
-  "packageManager": "bun@1.4.3",
-  "scripts": {
-    "prepare": "node engine-seam/apply.mjs",
-    "check:types": "tsc -p tsconfig.json --noEmit",
-    "build:plugin": "bun build packages/ascii-shader/plugin.ts --target browser --outfile .cache/ascii-shader-plugin.js",
-    "build:minimal": "vite build examples/minimal --config examples/minimal/vite.config.ts"
+  "description": "General proportional-font ASCII WebGPU renderer plugin, Vite build helper, compiled assets, and engine-seam installer for Shallot games.",
+  "bin": {
+    "shallot-ascii": "./packages/shallot-ascii/bin/shallot-ascii.mjs"
   },
   "exports": {
-    ".": "./packages/ascii-shader/plugin.ts"
+    ".": {
+      "types": "./packages/shallot-ascii/index.d.ts",
+      "default": "./packages/shallot-ascii/index.js"
+    },
+    "./assets": {
+      "types": "./packages/shallot-ascii/assets.d.ts",
+      "default": "./packages/shallot-ascii/assets.js"
+    },
+    "./ui": {
+      "types": "./packages/shallot-ascii/ui.d.ts",
+      "default": "./packages/shallot-ascii/ui.js"
+    },
+    "./vite": {
+      "types": "./packages/shallot-ascii/vite.d.mts",
+      "default": "./packages/shallot-ascii/vite.mjs"
+    }
   },
-  "dependencies": {
-    "@dylanebert/shallot": "0.10.5",
-    "typegpu": "0.12.8",
-    "wgsl_reflect": "1.6.0"
+  "peerDependencies": {
+    "@dylanebert/shallot": "0.11.1",
+    "typegpu": "~0.12.8",
+    "vite": "^8.0.0"
   },
-  "devDependencies": {
-    "@types/bun": "1.4.3",
-    "@types/node": "26.6.3",
-    "@webgpu/types": "0.1.74",
-    "typescript": "7.0.2",
-    "vite": "8.3.1"
-  }
+  "version": "0.2.0-alpha.3"
 }

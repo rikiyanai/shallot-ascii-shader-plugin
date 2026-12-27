@@ -1,8 +1,0 @@
-{
-  "extends": "@dylanebert/shallot/tsconfig.json",
-  "include": [
-    "src",
-    "vite.config.ts",
-    "server.ts"
-  ]
-}
