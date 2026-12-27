@@ -1,0 +1,18 @@
+{
+  "title": "BR52 Steam Locomotive Animation",
+  "creator": "Ryan.Qin",
+  "source": "https://sketchfab.com/3d-models/br52-steam-locomotive-animation-852f498c26ee457d933f7fbeeb50c8ab",
+  "license": "CC-BY-4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "licenseEvidence": "https://api.sketchfab.com/v3/models/852f498c26ee457d933f7fbeeb50c8ab",
+  "sourceSha256": "43e19825fbe56b8548d285c76987288533e3c3440fe485e60c412b28fbb86419",
+  "assetSha256": "c7f445054b1976812af40ef81d79c5320488e47725cef2a1f117edfe0e0a45e6",
+  "changes": [
+    "Removed the separate display track node",
+    "Uniformly scaled to railway gauge and grounded",
+    "Converted original rig and animation to glTF; resampled Euler curves before quaternion conversion",
+    "Replaced two defective right valve-link rigs with mirrored left geometry and quarter-cycle-offset morph animation",
+    "Authored locomotive/tender body membership, pivots and coupler anchors",
+    "Textures omitted; original geometric details retained"
+  ]
+}

@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>hud</title>
+<p id="status">Opening the latest committed example…</p><script type="module">
+try {
+ const response=await fetch("/shallot-ascii-shader-plugin/publication.json"+'?check='+Date.now(),{cache:'no-store'});
+ if(!response.ok)throw Error('Publication HTTP '+response.status);
+ const publication=await response.json(),commit=publication.commit;
+ if(!/^[0-9a-f]{40}$/.test(commit))throw Error('Invalid publication identity');
+ location.replace("/shallot-ascii-shader-plugin/examples/hud/"+commit+'/'+location.search+location.hash);
+} catch(error) {document.getElementById('status').textContent='Example unavailable: '+error.message;}
+</script>

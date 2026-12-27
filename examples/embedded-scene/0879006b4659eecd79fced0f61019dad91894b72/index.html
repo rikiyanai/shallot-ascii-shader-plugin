@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+    <head><script>globalThis.__SHALLOT_PUBLICATION_BASE__="/shallot-ascii-shader-plugin/";globalThis.__SHALLOT_PUBLICATION_COMMIT__="0879006b4659eecd79fced0f61019dad91894b72"</script><script id="shallot-startup-watch">(function watchOwnedCard(environment={}){
+  const windowRef=environment.window??globalThis.window;
+  const documentRef=environment.document??globalThis.document;
+  const Observer=environment.MutationObserver??globalThis.MutationObserver;
+  const now=environment.now??(()=>performance.now());
+  const errors=[],startedAt=now();
+  // Status 0 is a request that failed or whose answer the page may not read.
+  const scripts=()=>(windowRef.performance?.getEntriesByType?.('resource')??[]).filter(entry=>/\.(m?js|ecma|ts)([?#]|$)|@vite/.test(entry.name))
+    .slice(-20).map(entry=>`${entry.name.replace(/[?#].*$/,'')} ${entry.initiatorType} ${entry.responseStatus??'?'}`);
+  const note=(kind,reason,target,place='')=>{
+    if(errors.length>=20)return; // The first ones tell the cause.
+    const source=String(target?.src??target?.href??'').replace(/[?#].*$/,'');
+    const message=String(reason?.message??reason??(source?`could not load ${source}`:'no reason given'));
+    errors.push({kind,ms:Math.round(now()-startedAt),message:message.slice(0,1000),stack:String(reason?.stack??'').slice(0,2000),place,
+      scripts:errors.length?undefined:scripts()});
+  };
+  windowRef.addEventListener('error',event=>note('error',event.error??(event.message||undefined),event.target,event.filename?`${event.filename}:${event.lineno}:${event.colno}`:''),true);
+  windowRef.addEventListener('unhandledrejection',event=>note('rejection',event.reason),true);
+  let card,content=[],role,failed=false;
+  const observer=new Observer(()=>{
+    card??=documentRef.querySelector('[data-shallot-bootstrap]');
+    if(!card)return;
+    if(!card.isConnected)observer.disconnect();
+    else if(!card.hasAttribute('data-shallot-bootstrap')){
+      observer.disconnect();
+      if(failed){card.replaceChildren(...content);card.removeAttribute('aria-label');card.setAttribute('role',role);}
+      card.dataset.state='running';
+    }else if(card.dataset.state!=='error'){content=[...card.childNodes];role=card.getAttribute('role')??'status';}
+    else if(!failed){
+      failed=true;
+      const reason=documentRef.createElement('pre'),kept=documentRef.createElement('div');
+      reason.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;user-select:text';
+      reason.textContent=errors[0]?.message??'';
+      kept.hidden=true;kept.append(...content);card.append(reason,kept);
+    }
+  });
+  observer.observe(documentRef,{childList:true,subtree:true,attributes:true,attributeFilter:['data-shallot-bootstrap','data-state']});
+  return windowRef.__shallotStartup={errors};
+})();</script>
+        <meta charset="UTF-8" />
+        <meta name="description" content="Embed a Shallot scene in an ordinary web page, with loading and rendering contained in its frame." />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>embedded-scene</title>
+        <link rel="icon" type="image/svg+xml" href="/shallot-ascii-shader-plugin/examples/embedded-scene/0879006b4659eecd79fced0f61019dad91894b72/icon.svg" />
+      <script type="module" crossorigin src="/shallot-ascii-shader-plugin/examples/embedded-scene/0879006b4659eecd79fced0f61019dad91894b72/assets/index-BhGdzVno.js"></script>
+      <link rel="stylesheet" crossorigin href="/shallot-ascii-shader-plugin/examples/embedded-scene/0879006b4659eecd79fced0f61019dad91894b72/assets/index-L6DM5kvm.css">
+    </head>
+    <body>
+        <div id="app">
+            <main class="page">
+                <h1>A scene inside a page</h1>
+                <p class="description">A Shallot scene embedded in an ordinary web page.</p>
+                <section class="scene" aria-label="Embedded Shallot scene">
+                    <div class="frame" id="frame">
+                        <canvas id="scene" aria-label="Rendered Shallot scene"></canvas>
+                        <div
+                            data-shallot-bootstrap
+                            data-state="loading"
+                            role="status"
+                            aria-label="Loading"
+                        >
+                            <div class="bootstrap-panel">
+                                <span data-bootstrap-label>Loading…</span>
+                                <span data-bootstrap-track aria-hidden="true"></span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+        <script src="/shallot-ascii-shader-plugin/examples/embedded-scene/0879006b4659eecd79fced0f61019dad91894b72/startup.js"></script>
+    </body>
+</html>

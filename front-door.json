@@ -1,0 +1,615 @@
+{
+  "schema": "shallot.front-door.publication.v1",
+  "published": true,
+  "version": "0.1.0",
+  "commit": "0879006b4659eecd79fced0f61019dad91894b72",
+  "builtAt": "2026-12-27T22:32:49.402Z",
+  "base": "/shallot-ascii-shader-plugin/",
+  "source": "committed main; uncommitted changes are never published",
+  "sections": [
+    {
+      "title": "Ascii Hatch Studio",
+      "entries": [
+        {
+          "label": "Hatch Studio editor",
+          "url": "https://rikiworld.com/SHALLOT-ASCII-SHADER/studio/5424a2911cd789d261b718d5f8d7cf761a67b63b/tools/hatch-studio/",
+          "served": "earlier version, published 29 November 2026"
+        },
+        {
+          "label": "ASCII art gallery",
+          "url": "https://rikiworld.com/art.html#ascii-art-heading"
+        }
+      ]
+    },
+    {
+      "title": "Runtime Demos",
+      "entries": [
+        {
+          "label": "Tamanegi (horror minigame)",
+          "url": "https://rikiworld.com/SHALLOT-ASCII-SHADER/tamanegi/",
+          "served": "earlier version, published 29 November 2026"
+        },
+        {
+          "label": "MAIN Y8",
+          "url": "https://rikiworld.com/SHALLOT-ASCII-SHADER/game/?map=game_map_y8&solo=1",
+          "served": "earlier version, published 29 November 2026"
+        },
+        {
+          "label": "10-12 Y8",
+          "url": "https://rikiworld.com/SHALLOT-ASCII-SHADER/y8-1012/?map=game_map_y8",
+          "served": "earlier version, published 29 November 2026"
+        }
+      ]
+    },
+    {
+      "title": "Example scenes",
+      "entries": [
+        {
+          "id": "ambient-occlusion",
+          "label": "ambient-occlusion",
+          "url": "/shallot-ascii-shader-plugin/examples/ambient-occlusion/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "ambient-occlusion-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/ambient-occlusion/?ascii=0"
+            },
+            {
+              "id": "ambient-occlusion-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/ambient-occlusion/"
+            }
+          ]
+        },
+        {
+          "id": "bloom",
+          "label": "bloom",
+          "url": "/shallot-ascii-shader-plugin/examples/bloom/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "bloom-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/bloom/?ascii=0"
+            },
+            {
+              "id": "bloom-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/bloom/"
+            }
+          ]
+        },
+        {
+          "id": "numabe",
+          "label": "city",
+          "url": "/shallot-ascii-shader-plugin/examples/city/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "city-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/city/?ascii=0"
+            },
+            {
+              "id": "city-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/city/"
+            }
+          ]
+        },
+        {
+          "id": "color-grading",
+          "label": "color-grading",
+          "url": "/shallot-ascii-shader-plugin/examples/color-grading/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "color-grading-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/color-grading/?ascii=0"
+            },
+            {
+              "id": "color-grading-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/color-grading/"
+            }
+          ]
+        },
+        {
+          "id": "day-night-cycle",
+          "label": "day-night-cycle",
+          "url": "/shallot-ascii-shader-plugin/examples/day-night-cycle/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "day-night-cycle-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/day-night-cycle/?ascii=0"
+            },
+            {
+              "id": "day-night-cycle-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/day-night-cycle/"
+            }
+          ]
+        },
+        {
+          "id": "embedded-scene",
+          "label": "embedded-scene",
+          "url": "/shallot-ascii-shader-plugin/examples/embedded-scene/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "embedded-scene-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/embedded-scene/?ascii=0"
+            },
+            {
+              "id": "embedded-scene-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/embedded-scene/"
+            }
+          ]
+        },
+        {
+          "id": "first-person",
+          "label": "first-person",
+          "url": "/shallot-ascii-shader-plugin/examples/first-person/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "first-person-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/first-person/?ascii=0"
+            },
+            {
+              "id": "first-person-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/first-person/"
+            }
+          ]
+        },
+        {
+          "id": "gltf",
+          "label": "gltf",
+          "url": "/shallot-ascii-shader-plugin/examples/gltf/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "gltf-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/gltf/?ascii=0"
+            },
+            {
+              "id": "gltf-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/gltf/"
+            }
+          ]
+        },
+        {
+          "id": "hud",
+          "label": "hud",
+          "url": "/shallot-ascii-shader-plugin/examples/hud/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "hud-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/hud/?ascii=0"
+            },
+            {
+              "id": "hud-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/hud/"
+            }
+          ]
+        },
+        {
+          "id": "interact",
+          "label": "interact",
+          "url": "/shallot-ascii-shader-plugin/examples/interact/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "interact-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/interact/?ascii=0"
+            },
+            {
+              "id": "interact-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/interact/"
+            }
+          ]
+        },
+        {
+          "id": "isometric",
+          "label": "isometric",
+          "url": "/shallot-ascii-shader-plugin/examples/isometric/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "isometric-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/isometric/?ascii=0"
+            },
+            {
+              "id": "isometric-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/isometric/"
+            }
+          ]
+        },
+        {
+          "id": "lit-interior",
+          "label": "lit-interior",
+          "url": "/shallot-ascii-shader-plugin/examples/lit-interior/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "lit-interior-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/lit-interior/?ascii=0"
+            },
+            {
+              "id": "lit-interior-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/lit-interior/"
+            }
+          ]
+        },
+        {
+          "id": "loading-screen",
+          "label": "loading-screen",
+          "url": "/shallot-ascii-shader-plugin/examples/loading-screen/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "loading-screen-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/loading-screen/?ascii=0"
+            },
+            {
+              "id": "loading-screen-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/loading-screen/"
+            }
+          ]
+        },
+        {
+          "id": "low-res",
+          "label": "low-res",
+          "url": "/shallot-ascii-shader-plugin/examples/low-res/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "low-res-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/low-res/?ascii=0"
+            },
+            {
+              "id": "low-res-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/low-res/"
+            }
+          ]
+        },
+        {
+          "id": "materials",
+          "label": "materials",
+          "url": "/shallot-ascii-shader-plugin/examples/materials/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "materials-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/materials/?ascii=0"
+            },
+            {
+              "id": "materials-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/materials/"
+            }
+          ]
+        },
+        {
+          "id": "minimal",
+          "label": "Minimal · rotating cube",
+          "url": "/shallot-ascii-shader-plugin/examples/minimal/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "minimal-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/minimal/?ascii=0"
+            },
+            {
+              "id": "minimal-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/minimal/"
+            }
+          ]
+        },
+        {
+          "id": "minimap",
+          "label": "minimap",
+          "url": "/shallot-ascii-shader-plugin/examples/minimap/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "minimap-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/minimap/?ascii=0"
+            },
+            {
+              "id": "minimap-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/minimap/"
+            }
+          ]
+        },
+        {
+          "id": "particles",
+          "label": "particles",
+          "url": "/shallot-ascii-shader-plugin/examples/particles/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "particles-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/particles/?ascii=0"
+            },
+            {
+              "id": "particles-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/particles/"
+            }
+          ]
+        },
+        {
+          "id": "physics",
+          "label": "physics",
+          "url": "/shallot-ascii-shader-plugin/examples/physics/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "physics-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/physics/?ascii=0"
+            },
+            {
+              "id": "physics-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/physics/"
+            }
+          ]
+        },
+        {
+          "id": "post-processing",
+          "label": "post-processing",
+          "url": "/shallot-ascii-shader-plugin/examples/post-processing/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "post-processing-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/post-processing/?ascii=0"
+            },
+            {
+              "id": "post-processing-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/post-processing/"
+            }
+          ]
+        },
+        {
+          "id": "save-and-load",
+          "label": "save-and-load",
+          "url": "/shallot-ascii-shader-plugin/examples/save-and-load/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "save-and-load-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/save-and-load/?ascii=0"
+            },
+            {
+              "id": "save-and-load-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/save-and-load/"
+            }
+          ]
+        },
+        {
+          "id": "snow-trails",
+          "label": "snow-trails",
+          "url": "/shallot-ascii-shader-plugin/examples/snow-trails/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "snow-trails-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/snow-trails/?ascii=0"
+            },
+            {
+              "id": "snow-trails-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/snow-trails/"
+            }
+          ]
+        },
+        {
+          "id": "sound",
+          "label": "sound",
+          "url": "/shallot-ascii-shader-plugin/examples/sound/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "sound-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/sound/?ascii=0"
+            },
+            {
+              "id": "sound-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/sound/"
+            }
+          ]
+        },
+        {
+          "id": "tonemapping",
+          "label": "tonemapping",
+          "url": "/shallot-ascii-shader-plugin/examples/tonemapping/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "tonemapping-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/tonemapping/?ascii=0"
+            },
+            {
+              "id": "tonemapping-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/tonemapping/"
+            }
+          ]
+        },
+        {
+          "id": "view-model",
+          "label": "view-model",
+          "url": "/shallot-ascii-shader-plugin/examples/view-model/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "view-model-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/view-model/?ascii=0"
+            },
+            {
+              "id": "view-model-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/view-model/"
+            }
+          ]
+        },
+        {
+          "id": "volumetric-fog",
+          "label": "volumetric-fog",
+          "url": "/shallot-ascii-shader-plugin/examples/volumetric-fog/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "volumetric-fog-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/volumetric-fog/?ascii=0"
+            },
+            {
+              "id": "volumetric-fog-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/volumetric-fog/"
+            }
+          ]
+        },
+        {
+          "id": "voxel",
+          "label": "voxel",
+          "url": "/shallot-ascii-shader-plugin/examples/voxel/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "voxel-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/voxel/?ascii=0"
+            },
+            {
+              "id": "voxel-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/voxel/"
+            }
+          ]
+        },
+        {
+          "id": "world-ui",
+          "label": "world-ui",
+          "url": "/shallot-ascii-shader-plugin/examples/world-ui/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "world-ui-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/world-ui/?ascii=0"
+            },
+            {
+              "id": "world-ui-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/world-ui/"
+            }
+          ]
+        },
+        {
+          "id": "train-set",
+          "label": "Train set",
+          "url": "/shallot-ascii-shader-plugin/examples/train-set/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "label": "Locomotive close-up",
+              "url": "/shallot-ascii-shader-plugin/examples/train-set/?ascii=1&view=locomotive&side=1"
+            }
+          ]
+        },
+        {
+          "id": "sculpture-garden",
+          "label": "Sculpture garden",
+          "url": "/shallot-ascii-shader-plugin/examples/sculpture-garden/?ascii=1",
+          "served": "MAIN",
+          "alternates": []
+        },
+        {
+          "id": "quake-arena",
+          "label": "Quake Arena",
+          "url": "/shallot-ascii-shader-plugin/examples/quake-arena/?ascii=1",
+          "served": "MAIN",
+          "alternates": []
+        },
+        {
+          "id": "jdm-touge",
+          "label": "JDM Touge & Flight",
+          "url": "/shallot-ascii-shader-plugin/examples/jdm-touge/?ascii=1",
+          "served": "MAIN",
+          "alternates": []
+        },
+        {
+          "id": "trion-tactics",
+          "label": "Trion Tactics, sparring demo",
+          "url": "/shallot-ascii-shader-plugin/examples/trion-tactics/?ascii=1&play=sparring",
+          "served": "MAIN",
+          "alternates": []
+        },
+        {
+          "id": "multiplayer",
+          "label": "multiplayer · in-tab server and bot",
+          "url": "/shallot-ascii-shader-plugin/examples/multiplayer/?ascii=1",
+          "served": "MAIN",
+          "alternates": [
+            {
+              "id": "multiplayer-original-local",
+              "label": "start with ASCII off",
+              "url": "/shallot-ascii-shader-plugin/examples/multiplayer/?ascii=0"
+            },
+            {
+              "id": "multiplayer-original-published",
+              "label": "original Shallot demo",
+              "url": "https://dylanebert.com/shallot/multiplayer/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "review": null,
+  "devlog": null,
+  "referenceReview": null
+}
