@@ -2,8 +2,8 @@
   "schema": "shallot.front-door.publication.v1",
   "published": true,
   "version": "0.1.0",
-  "commit": "0879006b4659eecd79fced0f61019dad91894b72",
-  "builtAt": "2026-12-27T22:32:49.402Z",
+  "commit": "215d913a337a1455f6ac82f3aa881f50d8d08419",
+  "builtAt": "2026-12-28T21:54:59.926Z",
   "base": "/shallot-ascii-shader-plugin/",
   "source": "committed main; uncommitted changes are never published",
   "sections": [
