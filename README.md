@@ -17,14 +17,14 @@ writes the same kind of file.
 npm:
 
 ```sh
-npm install --save-exact ./shallot-ascii-main-0.2.0-alpha.3.tgz @dylanebert/shallot@0.11.1 vite@8
+npm install --save-exact ./shallot-ascii-main-0.2.0-alpha.4.tgz @dylanebert/shallot@0.11.1 vite@8
 ./node_modules/.bin/shallot-ascii install
 ```
 
 Bun:
 
 ```sh
-bun add --exact ./shallot-ascii-main-0.2.0-alpha.3.tgz @dylanebert/shallot@0.11.1 vite@8
+bun add --exact ./shallot-ascii-main-0.2.0-alpha.4.tgz @dylanebert/shallot@0.11.1 vite@8
 ./node_modules/.bin/shallot-ascii install
 ```
 
@@ -39,6 +39,11 @@ import { shallotAsciiVitePlugin } from '@shallot-ascii/main/vite';
 
 export default { plugins: [shallot(), ...shallotAsciiVitePlugin()] };
 ```
+
+If a page has Shallot's own startup card (`data-shallot-bootstrap`), a build with
+this helper also keeps that card loading when a script that was added to the
+page after the build, for example by the web host, cannot load. The game's own
+failures still show. Pages without that card stay as they are.
 
 Add the renderer to the game's plugins:
 

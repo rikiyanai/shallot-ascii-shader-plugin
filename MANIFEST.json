@@ -1,19 +1,19 @@
 {
   "name": "@shallot-ascii/main",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "source": {
-    "commit": "0879006b4659eecd79fced0f61019dad91894b72",
+    "commit": "215d913a337a1455f6ac82f3aa881f50d8d08419",
     "changedSince": []
   },
   "archive": {
-    "file": "shallot-ascii-main-0.2.0-alpha.3.tgz",
-    "sha256": "396e53bc3d380512290149e2da862f06d446b5ce7ec545a4cff555f83574c2b2"
+    "file": "shallot-ascii-main-0.2.0-alpha.4.tgz",
+    "sha256": "48e6a7c0b92bcdf9c3a59f9cacee3f85456b60d9f57dcb202bf262a84ae93bf5"
   },
   "files": {
-    "README.md": "97eac464744d16ce22725b2fe49a4317328155d930d4663f0b50079fd8659a63",
+    "README.md": "640560123a7fa8320a1d4184e023f2f8d0e7fae0a2a7e21047b353d16031a032",
     "THIRD-PARTY-NOTICES.md": "75871d1e7ce78024c2cc10321816f118618aa87ded625d743a346e257d98c319",
     "assets/font/Saitamaar.ttf": "592bf6be803ed76311841b95a10b20db3df0ec693a15f858757d47420b9b3a28",
-    "package.json": "5e0335ebc317cae51725a0aff4dcd8ad6684e36ade841906d5382ed296ba9fbb",
+    "package.json": "a912168cd82691a24ad48e5062292bd356872055401cb735635314083d9b9342",
     "packages/contracts/native-whitespace.d.ts": "769cdcfb6ea4982c3a87c65c752f4502a4a0c7196e6e113106dc09117165666b",
     "packages/contracts/native-whitespace.js": "c7bd1df73571081a4a7178eb539c85430f38214e44895ca904084934f1f1878a",
     "packages/contracts/text-frame.d.ts": "358246e04eac8046da55a2f0daab88e721e1fdaa538de8960a1f895035c2d9dc",
@@ -100,7 +100,7 @@
     "packages/shallot-ascii/ui.d.ts": "498e9382e2b4e63606eb8667bec2407b0ceb0fcbe6e92430eff0c2c424ef9328",
     "packages/shallot-ascii/ui.js": "256b8de78327ef95fd6d9371125a93fb2b589546efb131891cd925a895c065cb",
     "packages/shallot-ascii/vite.d.mts": "ca4857c53fb5861843f128520b875521f6120f074829a0e9b7fb9d6dd08c5c12",
-    "packages/shallot-ascii/vite.mjs": "159d83d7e21ead9180c7f9d552260247df4816aaa7cc1a041edfc06548240f00",
+    "packages/shallot-ascii/vite.mjs": "9fccd1333c8d3a42784318e944bf48f0879debec7f0c0da497f96b6d70efb8e1",
     "packages/shallot-ascii/world/cell-matrix.d.ts": "0a51fc94ef5edd51cfcc5fd865c813c5eeda25c8ab3f96d7b567b1ba44f0160e",
     "packages/shallot-ascii/world/cell-matrix.js": "bf425773c670a9c0c88bbd41bff416568398ecaec11a11aba5df1a6208fa64f9",
     "packages/shallot-ascii/world/display-controls.d.ts": "eabc4daefffed7558ceecddbce60a6a9dc903b5cfb118c6df9c7bf2fd1649caf",
@@ -117,8 +117,8 @@
     "packages/shallot-ascii/world/world-renderer.js": "f869f26749ab59d5af270bc14c70887631cd111dcf5b2db6fca4aeed55bb7cbd",
     "packages/shallot-loading/XanhMono-OFL.txt": "dfc2370dc7e8d3242905aeec9227969777e09eca014cf19b63b7331191eea70c",
     "packages/shallot-loading/XanhMono-Regular.ttf": "c9c8c9c2090dd29525e1cc19e63e926f312802cf2a6029a66e1d54ee59b69a37",
-    "packages/shallot-loading/bootstrap.d.ts": "e9635d01c665a8faae1b8ebc6fa236df95b885f03976402c04bbb1d85bff2a20",
-    "packages/shallot-loading/bootstrap.js": "eaa85d60da65ce6d834c92ca32ef558e65d7807a2e28bfa25225e9fa1bcbab82",
+    "packages/shallot-loading/bootstrap.d.ts": "2f7c1939a90dd3b0db9cfe48a62286448c0456313b043993a7af25b00cf83b1d",
+    "packages/shallot-loading/bootstrap.js": "9765bb356a3a1e32df3ff5df51c1503a5fbcbb80476a5cdcf131cea2d20d7d28",
     "packages/shallot-touch/controls.d.ts": "bfa5fe3dbf2aa238f328b663c419d5afa4ee4ad5ea308e1b7d548435d7901687",
     "packages/shallot-touch/controls.js": "7d04ee036ab7404fdc6438f58fbd9646968ff5b4bc8a89cd980cb63650f8b5e5",
     "tools/patches/shallot-main/device-lifetime.mjs": "e378696d43daf162eb7e395bd9cb7d7f60d687b11d03121c4a30186d77778471",
