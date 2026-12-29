@@ -1,19 +1,19 @@
 {
   "name": "@shallot-ascii/main",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0-alpha.5",
   "source": {
-    "commit": "215d913a337a1455f6ac82f3aa881f50d8d08419",
+    "commit": "1b7c8e27b37090aad57bf80c7144d8c516ce12aa",
     "changedSince": []
   },
   "archive": {
-    "file": "shallot-ascii-main-0.2.0-alpha.4.tgz",
-    "sha256": "48e6a7c0b92bcdf9c3a59f9cacee3f85456b60d9f57dcb202bf262a84ae93bf5"
+    "file": "shallot-ascii-main-0.2.0-alpha.5.tgz",
+    "sha256": "bebf5ac5e0e372cb64d0c016f66435590e202724f96ed2e157b5b763db8e01c1"
   },
   "files": {
-    "README.md": "640560123a7fa8320a1d4184e023f2f8d0e7fae0a2a7e21047b353d16031a032",
+    "README.md": "0e0d9ac47661a0053f33d59a5aa2b4848db27018588fa85c9b602b5f05e0e7f1",
     "THIRD-PARTY-NOTICES.md": "75871d1e7ce78024c2cc10321816f118618aa87ded625d743a346e257d98c319",
     "assets/font/Saitamaar.ttf": "592bf6be803ed76311841b95a10b20db3df0ec693a15f858757d47420b9b3a28",
-    "package.json": "a912168cd82691a24ad48e5062292bd356872055401cb735635314083d9b9342",
+    "package.json": "d154c2c55e8d526b4fdecf7b5fe8c4fca4ab2c74eb7ca67492d265badb695633",
     "packages/contracts/native-whitespace.d.ts": "769cdcfb6ea4982c3a87c65c752f4502a4a0c7196e6e113106dc09117165666b",
     "packages/contracts/native-whitespace.js": "c7bd1df73571081a4a7178eb539c85430f38214e44895ca904084934f1f1878a",
     "packages/contracts/text-frame.d.ts": "358246e04eac8046da55a2f0daab88e721e1fdaa538de8960a1f895035c2d9dc",
@@ -113,8 +113,8 @@
     "packages/shallot-ascii/world/scene-labels.js": "1d022ab083400d2600820c8adff2f6ee57077b30f219d83593cb323b91938cbf",
     "packages/shallot-ascii/world/scene-lights.d.ts": "64e46cfd120a8e67222e1b9de9a4aaf3a26915e7d4c13eb200ddadeb0b4f0ecb",
     "packages/shallot-ascii/world/scene-lights.js": "439a84488a1cdeaccc24258e28e9fe731f61e669c6e9900b3ba71b47b62b27e4",
-    "packages/shallot-ascii/world/world-renderer.d.ts": "099fa5475a23e9231e24f43c7334062831004eaee0bb8e86c60f18f9980b7eef",
-    "packages/shallot-ascii/world/world-renderer.js": "f869f26749ab59d5af270bc14c70887631cd111dcf5b2db6fca4aeed55bb7cbd",
+    "packages/shallot-ascii/world/world-renderer.d.ts": "186987721e04c234ed72bf8dfd1f725abeca29e2e813b2590075b6c319bb191d",
+    "packages/shallot-ascii/world/world-renderer.js": "3f89bc3d0ac635d20237302137c58587eefebffd7e0477d3d3541b0687ca43b8",
     "packages/shallot-loading/XanhMono-OFL.txt": "dfc2370dc7e8d3242905aeec9227969777e09eca014cf19b63b7331191eea70c",
     "packages/shallot-loading/XanhMono-Regular.ttf": "c9c8c9c2090dd29525e1cc19e63e926f312802cf2a6029a66e1d54ee59b69a37",
     "packages/shallot-loading/bootstrap.d.ts": "2f7c1939a90dd3b0db9cfe48a62286448c0456313b043993a7af25b00cf83b1d",
@@ -125,7 +125,7 @@
     "tools/patches/shallot-main/engine-source.mjs": "800686d7421ef30a7d52a55e71af8e8d72dcfde099a0e2d59bf377f36f466a67",
     "tools/patches/shallot-main/engine/material-receivers.ts": "f094588df6e5395bbefecb3aa5a5d8a34f0cc6e69f801e45d46b98ed69cdb9db",
     "tools/patches/shallot-main/engine/paint-display.ts": "299a031181cb8e9ce076e5058cbd6afc6def650bb1f89965fae851fdd19a41f3",
-    "tools/patches/shallot-main/engine/primary-renderer.ts": "e70f7db9055e79005958301799e2af6c6af5922e12b405dfde1f19b2fd6cddf5",
+    "tools/patches/shallot-main/engine/primary-renderer.ts": "79baf24973abf5932f251dfea03104d984cca80508993e6bf8da3a1f2c123bf0",
     "tools/patches/shallot-main/engine/receiver-batches.ts": "a5a07271b08ca09f27a32cc322cd3f390071124c3471af8bf5166208782dab4e",
     "tools/patches/shallot-main/image-turns.mjs": "d2fd25406df9331efef6f54a83c54d936b61b08bbdffa745fdd38e20fad5002a",
     "tools/patches/shallot-main/loading-diagnostics.mjs": "16089af867bb4bfe452b6686a222f39437e99f3f16b47dc21db3b0bea1e10381",

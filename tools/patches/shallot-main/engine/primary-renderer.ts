@@ -4,16 +4,19 @@ import { BaseColorPrepass, DepthPrepass, EntityPrepass, NormalPrepass } from "./
 import { type View, Views } from "./view";
 
 /** A renderer that makes the final image of every canvas view in place of the
- * engine. A view that renders into a texture stays with the engine. While
+ * engine. Texture views stay with the engine unless explicitly claimed. While
  * `draw` is set, the whole frame relies on that split, so `draw` cannot hand a
  * canvas view back: it clears and covers `view.present` or leaves it empty. */
 export interface PrimaryRenderer {
     draw?: (world: World, view: View, eid: number) => void;
+    /** Native presenters consume a texture camera's exported text without a canvas. */
+    textures?: boolean;
 }
 export const PrimaryRenderer: Resource<PrimaryRenderer> = { create: () => ({}) };
 
-export function primaryOwnsView(world: World, view: Pick<View, "canvas" | "context">): boolean {
-    return !!world.resource(PrimaryRenderer).draw && !!view.canvas && !!view.context;
+export function primaryOwnsView(world: World, view: Pick<View, "canvas" | "context"> & Partial<Pick<View,"texture">>): boolean {
+    const primary=world.resource(PrimaryRenderer);
+    return !!primary.draw && (!!view.canvas && !!view.context || !!primary.textures && !!view.texture);
 }
 
 const prepasses = [DepthPrepass, NormalPrepass, BaseColorPrepass, EntityPrepass];

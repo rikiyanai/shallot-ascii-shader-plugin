@@ -11,6 +11,8 @@ export interface MainRendererOptions {
     rows?: number;
     /** Add a panel with display settings to the page. On by default. */
     controls?: boolean;
+    /** Also publish text for texture cameras, for native hosts without a DOM canvas. */
+    offscreen?: boolean;
     ui?: MainRendererUiHooks;
 }
 /** Edges that a mesh's author marked, by mesh. They must list its own triangles. */

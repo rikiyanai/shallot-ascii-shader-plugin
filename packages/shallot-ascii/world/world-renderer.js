@@ -48,6 +48,7 @@ export class WorldRenderer {
         this.sources = new DrawableSources(world);
         this.picture = firstPicture(world.signal, () => this.primary?.reader.errors ?? []);
         world.resource(Opening).first = this.picture.wait;
+        world.resource(PrimaryRenderer).textures = !!options.offscreen;
         world.resource(PrimaryRenderer).draw = (_world, view, eid) => {
             // The engine stops drawing after an error. The page then stands still, so it must say why.
             try {
@@ -83,6 +84,7 @@ export class WorldRenderer {
         this.sources.dispose();
         cellMatrix(world).release(world);
         world.resource(PrimaryRenderer).draw = undefined;
+        world.resource(PrimaryRenderer).textures = undefined;
         world.resource(MainRenderer).controller = undefined;
         for (const page of this.pages.values())
             this.close(page);
@@ -122,7 +124,7 @@ export class WorldRenderer {
         this.primary = main;
         world.resource(MainRenderer).controller = main?.reader;
         this.controls?.dispose();
-        this.controls = main && options.controls !== false ? mountDisplayControls(main.reader, cellMatrix(world), options.ui?.applyAppearance) : undefined;
+        this.controls = main?.reader.canvas && options.controls !== false ? mountDisplayControls(main.reader, cellMatrix(world), options.ui?.applyAppearance) : undefined;
     }
     page(owner, view) {
         const { world } = this, inset = !!view.viewport, known = this.pages.get(owner);
@@ -135,7 +137,7 @@ export class WorldRenderer {
         }
         if (known)
             this.close(known);
-        const canvas = view.canvas, reader = pageState(canvas), life = new AbortController();
+        const canvas = view.canvas ?? undefined, reader = pageState(canvas), life = new AbortController();
         // The same camera on another canvas looks as it did. Rows belong to the World.
         const { ascii, underlay, overlay, paused } = known?.reader ?? { ...reader, ascii: this.options.ascii ?? true };
         Object.assign(reader, { ascii, underlay, overlay, paused });
@@ -145,10 +147,14 @@ export class WorldRenderer {
         // The loading page stays until the first materials have their programs.
         // The text layer writes a page in the next browser frame, before this callback.
         const show = () => { if (!life.signal.aborted) {
-            handoffBootstrap(canvas);
+            if (canvas)
+                handoffBootstrap(canvas);
             this.picture.seen();
         } };
-        const open = openingGate(() => { requestAnimationFrame(show); }, () => frame.compiling > 0 || materialReceiverWork(world).compiling > 0, undefined, { fonts: canvas.ownerDocument?.fonts, signal: life.signal });
+        const open = openingGate(() => { if (typeof requestAnimationFrame === 'function')
+            requestAnimationFrame(show);
+        else
+            queueMicrotask(show); }, () => frame.compiling > 0 || materialReceiverWork(world).compiling > 0, undefined, { fonts: canvas?.ownerDocument?.fonts, signal: life.signal });
         reader.onState = () => { this.controls?.refresh(); if (!reader.pending)
             open(); };
         if (!inset)
@@ -158,11 +164,12 @@ export class WorldRenderer {
     }
     draw(view, eid) {
         // A canvas without room has no texture this frame.
-        if (!view.canvas || !view.present)
+        if ((!view.canvas && !(this.options.offscreen && view.texture)) || !view.present)
             return;
         const { world } = this, camera = world.resource(renderFrameKey);
+        const target = view.canvas ?? view.texture;
         const stack = !view.viewport && camera.presentingViews.length > 1 ?
-            camera.presentingViews.filter(v => v.canvas === view.canvas && !v.viewport) : undefined;
+            camera.presentingViews.filter(v => (v.canvas ?? v.texture) === target && !v.viewport) : undefined;
         const base = stack?.[0] ?? view, owner = stack?.length ? camera.presentingEids[camera.presentingViews.indexOf(base)] : eid;
         const { frame, reader } = this.page(owner, base), above = owner !== eid && this.pages.get(eid);
         if (above) {
@@ -170,10 +177,10 @@ export class WorldRenderer {
             this.choose();
         }
         if (view.viewport) {
-            const { x, y, width, height } = view.viewport, w = view.canvas.width, h = view.canvas.height, main = this.primary?.reader;
+            const { x, y, width, height } = view.viewport, w = target.width, h = target.height, main = this.primary?.reader;
             if (!width || !height || !w || !h)
                 return;
-            if (main?.canvas === view.canvas) {
+            if (main && this.primary && (this.primary.view.canvas ?? this.primary.view.texture) === target) {
                 this.insets.set(eid, { reader, rect: { x: x / w, y: y / h, width: width / w, height: height / h } });
                 const { ascii, overlay, underlay, paused } = main;
                 Object.assign(reader, { ascii, overlay, underlay, paused });
@@ -183,9 +190,9 @@ export class WorldRenderer {
         }
         let input = this.scene(view, eid, reader), layers;
         if (stack && stack.length > 1) {
-            let shared = this.stacks.get(view.canvas);
+            let shared = this.stacks.get(target);
             if (!shared)
-                this.stacks.set(view.canvas, shared = new Map());
+                this.stacks.set(target, shared = new Map());
             shared.set(view.slot, input);
             if (shared.size !== stack.length)
                 return;

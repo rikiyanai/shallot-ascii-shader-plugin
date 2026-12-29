@@ -17,14 +17,14 @@ writes the same kind of file.
 npm:
 
 ```sh
-npm install --save-exact ./shallot-ascii-main-0.2.0-alpha.4.tgz @dylanebert/shallot@0.11.1 vite@8
+npm install --save-exact ./shallot-ascii-main-0.2.0-alpha.5.tgz @dylanebert/shallot@0.11.1 vite@8
 ./node_modules/.bin/shallot-ascii install
 ```
 
 Bun:
 
 ```sh
-bun add --exact ./shallot-ascii-main-0.2.0-alpha.4.tgz @dylanebert/shallot@0.11.1 vite@8
+bun add --exact ./shallot-ascii-main-0.2.0-alpha.5.tgz @dylanebert/shallot@0.11.1 vite@8
 ./node_modules/.bin/shallot-ascii install
 ```
 
@@ -179,6 +179,16 @@ MAIN the live data instead, from a plugin's `initialize(world)`:
 
 `@shallot-ascii/main/assets` gives the URLs of the drawing font and its glyph
 table. Every entry can be imported in `bun test`, without a browser.
+
+## Native texture presenters
+
+`mainRenderer({ offscreen: true, controls: false })` also exports text for cameras
+bound with Shallot's `attachTexture`. A native host can read
+`world.resource(MainRenderer).controller.displayText()` and present `nativeRows`
+and their ink ranges. It owns input, timing, selection and its native UI.
+This option is off by default; ordinary texture cameras continue through the
+engine. Texture rebinding and disposal invalidate the old camera page.
+The repository's separate Windows native host demonstrates this integration.
 
 ## Change the package
 
