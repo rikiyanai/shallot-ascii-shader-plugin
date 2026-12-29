@@ -90,7 +90,7 @@
   }
  ],
  "count": 1954,
- "bytes": 927994676,
+ "bytes": 927997276,
  "largest": {
   "file": "examples/gltf/0879006b4659eecd79fced0f61019dad91894b72/assets/Models/MetalRoughSpheres/glTF/MetalRoughSpheres0.bin",
   "bytes": 11199904
@@ -7893,16 +7893,16 @@
    "sha256": "c9f6d66f1833263b4e51ab7890fca6086b8b872a54599b4c1519842b6ea05096"
   },
   "front-door.json": {
-   "bytes": 21920,
-   "sha256": "2b05418a1d388a14439ed031ba3d325023affb4b21f1fcb15e28f7fea33bae2b"
+   "bytes": 23220,
+   "sha256": "1cedd73ef91be07c637003676a3a7c7f2ac0135d9c068bec8d67749f9bbe4b1a"
   },
   "index.html": {
    "bytes": 1284,
    "sha256": "03207c797254e7f596fe980817222efa7f8cb7bcc01ea3f48ec1ef064757ac26"
   },
   "publication.json": {
-   "bytes": 21920,
-   "sha256": "2b05418a1d388a14439ed031ba3d325023affb4b21f1fcb15e28f7fea33bae2b"
+   "bytes": 23220,
+   "sha256": "1cedd73ef91be07c637003676a3a7c7f2ac0135d9c068bec8d67749f9bbe4b1a"
   },
   "retained/0879006b4659eecd79fced0f61019dad91894b72.json": {
    "bytes": 175679,
@@ -7912,5 +7912,16 @@
    "bytes": 350562,
    "sha256": "2530d92b2d90ffd489a4ffb85fb57cd07140b5cf482a30194805126ba16b810d"
   }
+ },
+ "frontDoorRevision": "1b7c8e27b37090aad57bf80c7144d8c516ce12aa",
+ "nativeRelease": {
+  "source": "1b7c8e27b37090aad57bf80c7144d8c516ce12aa",
+  "version": "0.1.0",
+  "sdk": "0.2.0-alpha.5",
+  "sdkCommit": "8b11c943d4f9483fb352e5d2e344148d7041b55b",
+  "url": "https://github.com/rikiyanai/shallot-ascii-shader-plugin/releases/download/native-windows-0.1.0/shallot-native-windows-x64-0.1.0.zip",
+  "sha256": "5a889802ef985fd488978daf7adfb549e42b53faf4ce7dcfa798a299e7cd0d35",
+  "bytes": 63903186,
+  "platform": "Windows x64 / D3D12"
  }
 }

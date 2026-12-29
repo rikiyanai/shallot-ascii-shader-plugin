@@ -42,6 +42,23 @@
       ]
     },
     {
+      "title": "Native application",
+      "entries": [
+        {
+          "id": "native-windows",
+          "label": "Shallot True Text Native - Windows download",
+          "url": "https://github.com/rikiyanai/shallot-ascii-shader-plugin/releases/download/native-windows-0.1.0/shallot-native-windows-x64-0.1.0.zip",
+          "served": "Windows x64 / D3D12 / 64 MB / experimental",
+          "alternates": [
+            {
+              "label": "Build input and notices",
+              "url": "https://github.com/rikiyanai/shallot-ascii-shader-plugin/releases/tag/native-windows-0.1.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "Example scenes",
       "entries": [
         {
@@ -316,7 +333,7 @@
         },
         {
           "id": "minimal",
-          "label": "Minimal · rotating cube",
+          "label": "Minimal \u00c2\u00b7 rotating cube",
           "url": "/shallot-ascii-shader-plugin/examples/minimal/?ascii=1",
           "served": "MAIN",
           "alternates": [
@@ -574,7 +591,7 @@
           "served": "MAIN",
           "alternates": [
             {
-              "label": "Team deathmatch · local practice",
+              "label": "Team deathmatch \u00c2\u00b7 local practice",
               "url": "/shallot-ascii-shader-plugin/examples/quake-arena/?ascii=1&tdm=practice"
             },
             {
@@ -604,7 +621,7 @@
         },
         {
           "id": "multiplayer",
-          "label": "multiplayer · in-tab server and bot",
+          "label": "multiplayer \u00c2\u00b7 in-tab server and bot",
           "url": "/shallot-ascii-shader-plugin/examples/multiplayer/?ascii=1",
           "served": "MAIN",
           "alternates": [
@@ -622,7 +639,7 @@
         },
         {
           "id": "trion-foil",
-          "label": "Trion · Card foil",
+          "label": "Trion \u00c2\u00b7 Card foil",
           "url": "/shallot-ascii-shader-plugin/examples/trion-foil/?ascii=1",
           "served": "MAIN",
           "alternates": []
@@ -632,5 +649,17 @@
   ],
   "review": null,
   "devlog": null,
-  "referenceReview": null
+  "referenceReview": null,
+  "frontDoorRevision": "1b7c8e27b37090aad57bf80c7144d8c516ce12aa",
+  "frontDoorUpdatedAt": "2026-12-29T01:48:53.014706+00:00",
+  "nativeRelease": {
+    "source": "1b7c8e27b37090aad57bf80c7144d8c516ce12aa",
+    "version": "0.1.0",
+    "sdk": "0.2.0-alpha.5",
+    "sdkCommit": "8b11c943d4f9483fb352e5d2e344148d7041b55b",
+    "url": "https://github.com/rikiyanai/shallot-ascii-shader-plugin/releases/download/native-windows-0.1.0/shallot-native-windows-x64-0.1.0.zip",
+    "sha256": "5a889802ef985fd488978daf7adfb549e42b53faf4ce7dcfa798a299e7cd0d35",
+    "bytes": 63903186,
+    "platform": "Windows x64 / D3D12"
+  }
 }
