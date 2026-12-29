@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head><script>globalThis.__SHALLOT_PUBLICATION_BASE__="/shallot-ascii-shader-plugin/";globalThis.__SHALLOT_PUBLICATION_COMMIT__="f0592fa994b2bff2a7433a35c9917973650dd8af"</script><style id="shallot-bootstrap-style">#shallot-bootstrap{z-index:10001;box-sizing:border-box;color:#111;letter-spacing:0;pointer-events:none;background:#fff;justify-content:center;align-items:center;padding:16px;font:16px/1.4 Xanh Mono,Consolas,monaco,monospace;display:flex;position:fixed;inset:0}#shallot-bootstrap [data-shallot-bootstrap-status]{white-space:pre-wrap;text-align:center;max-width:min(70ch,100vw - 32px);margin:0}#shallot-bootstrap [data-shallot-bootstrap-error]{white-space:pre-wrap;text-align:left;pointer-events:auto;border:2px solid #000;max-width:min(90ch,100vw - 32px);max-height:45vh;margin:12px 0 0;padding:10px;overflow:auto}#shallot-bootstrap[data-state=error]{pointer-events:auto}</style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="/shallot-ascii-shader-plugin/examples/interact/215d913a337a1455f6ac82f3aa881f50d8d08419/icon.svg" />
+<meta name="description" content="Aim at objects in a first-person room and use E to switch a lamp, press a button or hold to lift a block." />
+<title>Interact · Shallot</title>
+<style>html,body{background:#141210;width:100%;height:100%;margin:0}canvas{width:100%;height:100%;display:block}</style>  <script data-shallot-own type="module" crossorigin src="/shallot-ascii-shader-plugin/examples/interact/215d913a337a1455f6ac82f3aa881f50d8d08419/assets/index-DV-eQfvl.js"></script>
+  <link rel="stylesheet" crossorigin href="/shallot-ascii-shader-plugin/examples/interact/215d913a337a1455f6ac82f3aa881f50d8d08419/assets/index-BbZoTBJd.css">
+</head>
+<body><section id="shallot-bootstrap" data-shallot-bootstrap data-state="loading" role="status" aria-live="polite" aria-busy="true"><p data-shallot-bootstrap-status>Loading MAIN… elapsed 0.0s</p><pre data-shallot-bootstrap-error role="alert" hidden></pre></section><script data-shallot-own>(function startBootstrap(root,environment={}){
+  if(!root)return null;
+  const windowRef=environment.window??globalThis.window;
+  const globalRef=environment.global??globalThis;
+  const now=environment.now??Date.now;
+  const setIntervalRef=environment.setInterval??globalThis.setInterval;
+  const clearIntervalRef=environment.clearInterval??globalThis.clearInterval;
+  const addedFailed=environment.addedScriptFailed??addedScriptFailed;
+  const status=root.querySelector('[data-shallot-bootstrap-status]');
+  const error=root.querySelector('[data-shallot-bootstrap-error]');
+  if(!status||!error)return null;
+  const startedAt=now();
+  let done=false,failed=false,timer;
+  const text=value=>{
+    try{
+      const message=value instanceof Error?value.message:value?.message??String(value);
+      const clean=String(message??'').trim();
+      return (clean||'MAIN module failed to load').slice(0,4096);
+    }catch{return 'MAIN module failed to load';}
+  };
+  const moduleSource=target=>{
+    const source=target?.src??target?.getAttribute?.('src');
+    if(!source)return 'MAIN module failed to load';
+    try{
+      const base=globalRef.document?.baseURI??globalRef.location?.href;
+      const url=new URL(source,base);
+      // A module URL identifies the failing bundle, but query/hash material
+      // can carry credentials or cache tokens and is not part of the cause.
+      url.username='';url.password='';url.search='';url.hash='';
+      return `MAIN module failed to load\n${url.href}`.slice(0,4096);
+    }catch{
+      return `MAIN module failed to load\n${String(source).replace(/[?#].*$/,'')}`.slice(0,4096);
+    }
+  };
+  const tick=()=>{if(!done&&!failed)status.textContent=`Loading MAIN… elapsed ${(Math.max(0,now()-startedAt)/1000).toFixed(1)}s`;};
+  const removeListeners=()=>{
+    if(timer!==undefined)clearIntervalRef(timer);
+    windowRef?.removeEventListener?.('error',onError,true);
+    windowRef?.removeEventListener?.('unhandledrejection',onRejection,true);
+  };
+  const api={
+    startedAt,
+    handoff(owner){
+      // A failed static page remains the honest owner until a caller has
+      // appended its real loading/notice owner. Requiring that owner here
+      // prevents an early recovery call from hiding the only error surface.
+      if(done||!owner||owner.hidden===true||owner.isConnected===false)return false;
+      done=true;removeListeners();root.setAttribute('aria-busy','false');root.remove();
+      return true;
+    },
+    fail(reason){
+      if(done||failed)return;
+      failed=true;removeListeners();root.dataset.state='error';root.setAttribute('aria-busy','false');
+      status.textContent='MAIN · ERROR';error.hidden=false;error.textContent=text(reason);
+    },
+  };
+  const onError=event=>{
+    // Resource errors from unrelated images must not replace startup state;
+    // module-script errors and runtime errors have either SCRIPT targets or an
+    // Error/message payload.
+    const target=event?.target;
+    if(target&&target.tagName&&target.tagName!=='SCRIPT'&&!event.error&&!event.message)return;
+    if(addedFailed(event,root,globalRef.document))return;
+    const errorMessage=typeof event?.error==='string'?event.error:event?.error?.message;
+    const eventMessage=typeof event?.message==='string'?event.message:'';
+    const reason=String(errorMessage??eventMessage).trim()?(event?.error??eventMessage):moduleSource(target);
+    api.fail(reason);
+  };
+  const onRejection=event=>api.fail(event?.reason??'MAIN module failed to load');
+  globalRef.__shallotBootstrap=api;
+  tick();
+  if(setIntervalRef)timer=setIntervalRef(tick,250);
+  windowRef?.addEventListener?.('error',onError,true);
+  windowRef?.addEventListener?.('unhandledrejection',onRejection,true);
+  return api;
+})(document.querySelector('[data-shallot-bootstrap]'),{addedScriptFailed:function addedScriptFailed(event,card,documentRef){
+  const target=event?.target,aside='loading-aside';
+  // An error inside the same moment is judged as always.
+  if(card?.dataset.state===aside)card.dataset.state='loading';
+  if(target?.tagName!=='SCRIPT'||event.error||event.message)return false;
+  if(!documentRef?.querySelector?.('script[data-shallot-own]')||target.hasAttribute('data-shallot-own'))return false;
+  console.warn(`A script that this page does not need could not be loaded: ${target.src.replace(/[?#].*$/,'')}`);
+  if(card?.dataset.state==='loading'){
+    card.dataset.state=aside;
+    // The document hears it right after the window; the timer is for an event that another listener stopped.
+    const back=()=>{documentRef.removeEventListener('error',back,true);clearTimeout(timer);if(card.dataset.state===aside)card.dataset.state='loading';};
+    const timer=setTimeout(back);
+    documentRef.addEventListener('error',back,true);
+  }
+  return true;
+}});</script><canvas></canvas></body>
+</html>

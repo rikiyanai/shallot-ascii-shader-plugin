@@ -2,8 +2,8 @@
   "schema": "shallot.front-door.publication.v1",
   "published": true,
   "version": "0.1.0",
-  "commit": "215d913a337a1455f6ac82f3aa881f50d8d08419",
-  "builtAt": "2026-12-28T21:54:59.926Z",
+  "commit": "f0592fa994b2bff2a7433a35c9917973650dd8af",
+  "builtAt": "2026-12-29T00:12:24.127Z",
   "base": "/shallot-ascii-shader-plugin/",
   "source": "committed main; uncommitted changes are never published",
   "sections": [
@@ -572,7 +572,16 @@
           "label": "Quake Arena",
           "url": "/shallot-ascii-shader-plugin/examples/quake-arena/?ascii=1",
           "served": "MAIN",
-          "alternates": []
+          "alternates": [
+            {
+              "label": "Team deathmatch · local practice",
+              "url": "/shallot-ascii-shader-plugin/examples/quake-arena/?ascii=1&tdm=practice"
+            },
+            {
+              "label": "Join a shared Quake server",
+              "url": "/shallot-ascii-shader-plugin/examples/quake-arena/?ascii=1&tdm=1"
+            }
+          ]
         },
         {
           "id": "jdm-touge",
@@ -586,7 +595,12 @@
           "label": "Trion Tactics, sparring demo",
           "url": "/shallot-ascii-shader-plugin/examples/trion-tactics/?ascii=1&play=sparring",
           "served": "MAIN",
-          "alternates": []
+          "alternates": [
+            {
+              "label": "Standalone card foil",
+              "url": "/shallot-ascii-shader-plugin/examples/trion-foil/?ascii=1"
+            }
+          ]
         },
         {
           "id": "multiplayer",
@@ -605,6 +619,13 @@
               "url": "https://dylanebert.com/shallot/multiplayer/"
             }
           ]
+        },
+        {
+          "id": "trion-foil",
+          "label": "Trion · Card foil",
+          "url": "/shallot-ascii-shader-plugin/examples/trion-foil/?ascii=1",
+          "served": "MAIN",
+          "alternates": []
         }
       ]
     }

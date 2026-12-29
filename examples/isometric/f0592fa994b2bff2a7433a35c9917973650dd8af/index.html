@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+    <head><script>globalThis.__SHALLOT_PUBLICATION_BASE__="/shallot-ascii-shader-plugin/";globalThis.__SHALLOT_PUBLICATION_COMMIT__="f0592fa994b2bff2a7433a35c9917973650dd8af"</script><script data-shallot-own id="shallot-startup-watch">(function watchOwnedCard(environment={}){
+  const windowRef=environment.window??globalThis.window;
+  const documentRef=environment.document??globalThis.document;
+  const Observer=environment.MutationObserver??globalThis.MutationObserver;
+  const now=environment.now??(()=>performance.now());
+  const addedFailed=environment.addedScriptFailed??addedScriptFailed;
+  const errors=[],added=[],startedAt=now();
+  let card,content=[],role,failed=false;
+  const findCard=()=>card??=documentRef.querySelector('[data-shallot-bootstrap]');
+  // Status 0 is a request that failed or whose answer the page may not read.
+  const scripts=()=>(windowRef.performance?.getEntriesByType?.('resource')??[]).filter(entry=>/\.(m?js|ecma|ts)([?#]|$)|@vite/.test(entry.name))
+    .slice(-20).map(entry=>`${entry.name.replace(/[?#].*$/,'')} ${entry.initiatorType} ${entry.responseStatus??'?'}`);
+  const note=(kind,reason,target,place='')=>{
+    if(errors.length>=20)return; // The first ones tell the cause.
+    const source=String(target?.src??target?.href??'').replace(/[?#].*$/,'');
+    const message=String(reason?.message??reason??(source?`could not load ${source}`:'no reason given'));
+    errors.push({kind,ms:Math.round(now()-startedAt),message:message.slice(0,1000),stack:String(reason?.stack??'').slice(0,2000),place,
+      scripts:errors.length?undefined:scripts()});
+  };
+  windowRef.addEventListener('error',event=>addedFailed(event,findCard(),documentRef)?added.length<20&&added.push(event.target.src.replace(/[?#].*$/,'')):note('error',event.error??(event.message||undefined),event.target,event.filename?`${event.filename}:${event.lineno}:${event.colno}`:''),true);
+  // The first call puts back a state that is still set aside, before the page's own guard hears the rejection.
+  windowRef.addEventListener('unhandledrejection',event=>{addedFailed(event,findCard(),documentRef);note('rejection',event.reason);},true);
+  const observer=new Observer(()=>{
+    if(!findCard())return;
+    if(!card.isConnected)observer.disconnect();
+    else if(!card.hasAttribute('data-shallot-bootstrap')){
+      observer.disconnect();
+      if(failed){card.replaceChildren(...content);card.removeAttribute('aria-label');card.setAttribute('role',role);}
+      card.dataset.state='running';
+    }else if(card.dataset.state!=='error'){content=[...card.childNodes];role=card.getAttribute('role')??'status';}
+    else if(!failed){
+      failed=true;
+      const reason=documentRef.createElement('pre'),kept=documentRef.createElement('div');
+      reason.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;user-select:text';
+      reason.textContent=errors[0]?.message??'';
+      kept.hidden=true;kept.append(...content);card.append(reason,kept);
+    }
+  });
+  observer.observe(documentRef,{childList:true,subtree:true,attributes:true,attributeFilter:['data-shallot-bootstrap','data-state']});
+  return windowRef.__shallotStartup={errors,added};
+})({addedScriptFailed:function addedScriptFailed(event,card,documentRef){
+  const target=event?.target,aside='loading-aside';
+  // An error inside the same moment is judged as always.
+  if(card?.dataset.state===aside)card.dataset.state='loading';
+  if(target?.tagName!=='SCRIPT'||event.error||event.message)return false;
+  if(!documentRef?.querySelector?.('script[data-shallot-own]')||target.hasAttribute('data-shallot-own'))return false;
+  console.warn(`A script that this page does not need could not be loaded: ${target.src.replace(/[?#].*$/,'')}`);
+  if(card?.dataset.state==='loading'){
+    card.dataset.state=aside;
+    // The document hears it right after the window; the timer is for an event that another listener stopped.
+    const back=()=>{documentRef.removeEventListener('error',back,true);clearTimeout(timer);if(card.dataset.state===aside)card.dataset.state='loading';};
+    const timer=setTimeout(back);
+    documentRef.addEventListener('error',back,true);
+  }
+  return true;
+}});</script>
+        <meta charset="UTF-8" />
+        <meta name="description" content="A small isometric city with orthographic orbit, size zoom and bounded pitch." />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="icon" type="image/svg+xml" href="/shallot-ascii-shader-plugin/examples/isometric/215d913a337a1455f6ac82f3aa881f50d8d08419/icon.svg" />
+        <title>isometric</title>
+        <style>body,body *{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-drag:none;cursor:default}@font-face{font-family:IBM Plex Sans;font-style:normal;font-weight:400;font-display:swap;src:url(/shallot-ascii-shader-plugin/examples/isometric/215d913a337a1455f6ac82f3aa881f50d8d08419/fonts/plex/IBMPlexSans-Regular-Latin1.woff2)format("woff2")}*{box-sizing:border-box;margin:0}html,body,canvas{width:100%;height:100%}body{background:#141210;overflow:hidden}canvas{display:block}[data-shallot-bootstrap]{color:#f0e6d6;background:#1c1917;place-items:center;font:400 13px/20px IBM Plex Sans,system-ui,sans-serif;display:grid;position:fixed;inset:0}</style>
+      <script data-shallot-own type="module" crossorigin src="/shallot-ascii-shader-plugin/examples/isometric/215d913a337a1455f6ac82f3aa881f50d8d08419/assets/index-Iimusry9.js"></script>
+      <link rel="stylesheet" crossorigin href="/shallot-ascii-shader-plugin/examples/isometric/215d913a337a1455f6ac82f3aa881f50d8d08419/assets/index-J03fGCki.css">
+    </head>
+    <body>
+        <canvas id="canvas"></canvas>
+        <div data-shallot-bootstrap data-state="loading" role="status">Loading…</div>
+        <script data-shallot-own src="/shallot-ascii-shader-plugin/examples/isometric/215d913a337a1455f6ac82f3aa881f50d8d08419/startup.js"></script>
+    </body>
+</html>
