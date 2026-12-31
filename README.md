@@ -1,7 +1,12 @@
 # MAIN for Shallot
 
-Draws a Shallot game as proportional-font text. The world, simulation,
-controls and cameras stay the game's own.
+[Try demo in the browser](https://rikiworld.com/SHALLOT-ASCII-SHADER/)
+
+General purpose Structural / Line art style ASCII/Text Shader Plugin for the Shallot Game engine.
+
+![City scene rendered as text in the browser](docs/browser-city.jpg)
+
+The world, simulation, controls and cameras stay the game's own.
 
 ## Install
 
@@ -190,9 +195,10 @@ This option is off by default; ordinary texture cameras continue through the
 engine. Texture rebinding and disposal invalidate the old camera page.
 The repository's separate Windows native host demonstrates this integration.
 
-## Change the package
+## Development
 
-The public folder holds the finished JavaScript, with its types and assets.
-After a change in it, raise `version` in its `package.json` and run `npm pack`
-there. npm and Bun keep the installed copy when the version is the same, without
-a message.
+See [package maintenance](docs/development.md).
+
+## License
+
+See the [Shallot license](LICENSE-SHALLOT), [Box3D license](LICENSE-BOX3D) and [third party notices](THIRD-PARTY-NOTICES.md) for the terms that apply to bundled components.
